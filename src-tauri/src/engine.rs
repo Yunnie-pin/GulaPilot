@@ -1,8 +1,9 @@
 use crate::{
-    model::{Action, IF, Macro, Step},
-    params::{Params, substitute},
+    model::{Action, COMMAND, IF, Macro, Step},
+    params::{Params, substitute, substitute_command},
+    say,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, VecDeque},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -14,16 +15,20 @@ const RUNS_PER_MINUTE: usize = 100;
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// Events that wait for their turn while the macro runs; others are skipped.
-const QUEUED: [&str; 1] = ["file_added"];
+const QUEUED: [&str; 2] = ["file_added", "drive"];
 
 /// What the engine needs from the computer.
 pub trait World: Send + Sync + 'static {
+    /// While paused, triggers start nothing.
+    fn is_paused(&self) -> bool {
+        false
+    }
     fn values(&self) -> Params;
     fn holds(&self, condition: &Step) -> Result<bool, String>;
     fn perform(&self, kind: &str, params: &Params, stop: &Stop) -> Result<(), String>;
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Progress {
     Running,
@@ -32,6 +37,16 @@ pub enum Progress {
     Busy,
     Stopped,
     Failed { action: String, reason: String },
+}
+
+/// A step in the run of a macro, told as it happens.
+pub struct Report<'a> {
+    pub found: &'a Macro,
+    /// Missing for a test run.
+    pub trigger: Option<&'a Step>,
+    pub values: &'a Params,
+    pub progress: Progress,
+    pub time: Duration,
 }
 
 #[derive(Clone, Default)]
@@ -49,14 +64,16 @@ impl Stop {
         *lock(&self.0.0)
     }
 
-    fn set(&self) {
+    pub fn set(&self) {
         *lock(&self.0.0) = true;
         self.0.1.notify_all();
     }
 }
 
+#[derive(Default)]
 struct Event {
-    trigger: Step,
+    /// Missing for a test run.
+    trigger: Option<Step>,
     values: Params,
 }
 
@@ -67,18 +84,18 @@ struct Run {
 }
 
 enum Turn {
-    Now(Stop),
+    Now(Event, Stop),
     Later,
-    Skipped,
+    Skipped(Event),
 }
 
 type Macros = dyn Fn() -> Vec<Macro> + Send + Sync;
-type Report = dyn Fn(&str, Progress) + Send + Sync;
+type Listener = dyn Fn(Report) + Send + Sync;
 
 pub struct Engine<W> {
     world: W,
     macros: Box<Macros>,
-    report: Box<Report>,
+    listener: Box<Listener>,
     running: Mutex<HashMap<String, Run>>,
     starts: Mutex<HashMap<String, VecDeque<Instant>>>,
 }
@@ -91,12 +108,12 @@ impl<W: World> Engine<W> {
     pub fn new(
         world: W,
         macros: impl Fn() -> Vec<Macro> + Send + Sync + 'static,
-        report: impl Fn(&str, Progress) + Send + Sync + 'static,
+        listener: impl Fn(Report) + Send + Sync + 'static,
     ) -> Arc<Self> {
         Arc::new(Self {
             world,
             macros: Box::new(macros),
-            report: Box::new(report),
+            listener: Box::new(listener),
             running: Mutex::default(),
             starts: Mutex::default(),
         })
@@ -106,20 +123,30 @@ impl<W: World> Engine<W> {
     pub fn fire(self: &Arc<Self>, trigger: &Step, data: Params) {
         let values: Params = data.into_iter().map(|(key, value)| (format!("trigger.{key}"), value)).collect();
         for found in (self.macros)().into_iter().filter(|found| starts_on(found, trigger)) {
-            // A condition that cannot be checked counts as not met, so a macro never runs by guessing.
-            let unmet = found.constraints.iter().find(|condition| !self.holds(condition, &values).unwrap_or(false));
-            match unmet {
-                Some(condition) => (self.report)(&found.id, Progress::Skipped { condition: condition.kind.clone() }),
-                None => self.start(found, Some(Event { trigger: trigger.clone(), values: values.clone() })),
+            let event = Event { trigger: Some(trigger.clone()), values: values.clone() };
+            match self.obstacle(&found, &values) {
+                Some(condition) => self.tell(&found, &event, Progress::Skipped { condition }, Duration::ZERO),
+                None => self.start(found, event),
             }
         }
     }
 
     /// A test run: the switch and the conditions are ignored.
-    pub fn run_now(self: &Arc<Self>, id: &str) {
-        if let Some(found) = self.find(id) {
-            self.start(found, None);
+    pub fn run_now(self: &Arc<Self>, found: Macro) {
+        self.start(found, Event::default());
+    }
+
+    /// Why the macro may not start. A condition that cannot be checked counts as not met, so it never runs by guessing.
+    fn obstacle(&self, found: &Macro, values: &Params) -> Option<String> {
+        if self.world.is_paused() {
+            return Some("paused".into());
         }
+        let unmet = found.constraints.iter().find(|condition| !self.holds(condition, values).unwrap_or(false));
+        unmet.map(|condition| condition.kind.clone())
+    }
+
+    fn tell(&self, found: &Macro, event: &Event, progress: Progress, time: Duration) {
+        (self.listener)(Report { found, trigger: event.trigger.as_ref(), values: &event.values, progress, time });
     }
 
     pub fn stop_all(&self) {
@@ -133,46 +160,51 @@ impl<W: World> Engine<W> {
         (self.macros)().into_iter().find(|found| found.id == id)
     }
 
-    fn start(self: &Arc<Self>, found: Macro, event: Option<Event>) {
-        let mut values = event.as_ref().map(|event| event.values.clone()).unwrap_or_default();
-        let stop = match self.take_turn(&found.id, event) {
-            Turn::Now(stop) => stop,
+    fn start(self: &Arc<Self>, found: Macro, event: Event) {
+        let (event, stop) = match self.take_turn(&found.id, event) {
+            Turn::Now(event, stop) => (event, stop),
             Turn::Later => return,
-            Turn::Skipped => return (self.report)(&found.id, Progress::Busy),
+            Turn::Skipped(event) => return self.tell(&found, &event, Progress::Busy, Duration::ZERO),
         };
-        (self.report)(&found.id, Progress::Running);
+        self.tell(&found, &event, Progress::Running, Duration::ZERO);
         let engine = Arc::clone(self);
         thread::spawn(move || {
-            let mut current = Some(found);
-            while let Some(found) = current {
-                let result = engine.run(&found, &values, &stop);
-                (engine.report)(&found.id, result);
+            let mut current = Some((found, event));
+            while let Some((found, event)) = current {
+                let start = Instant::now();
+                let result = engine.run(&found, &event.values, &stop);
+                engine.tell(&found, &event, result, start.elapsed());
                 let Some(event) = engine.next_event(&found.id) else { break };
                 // The user may have changed or turned off the macro while the event waited.
-                current = engine.find(&found.id).filter(|found| starts_on(found, &event.trigger));
-                match current {
-                    Some(_) => (engine.report)(&found.id, Progress::Running),
-                    None => drop(lock(&engine.running).remove(&found.id)),
+                let changed = engine.find(&found.id);
+                let changed =
+                    changed.filter(|found| event.trigger.as_ref().is_some_and(|trigger| starts_on(found, trigger)));
+                if changed.is_none() {
+                    lock(&engine.running).remove(&found.id);
                 }
-                values = event.values;
+                current = changed.map(|found| (found, event));
+                if let Some((found, event)) = &current {
+                    engine.tell(found, event, Progress::Running, Duration::ZERO);
+                }
             }
         });
     }
 
-    fn take_turn(&self, id: &str, event: Option<Event>) -> Turn {
+    fn take_turn(&self, id: &str, event: Event) -> Turn {
         let mut running = lock(&self.running);
-        match (running.get_mut(id), event) {
-            (None, _) => {
+        let is_queued = event.trigger.as_ref().is_some_and(|trigger| QUEUED.contains(&trigger.kind.as_str()));
+        match running.get_mut(id) {
+            None => {
                 let run = Run::default();
                 let stop = run.stop.clone();
                 running.insert(id.into(), run);
-                Turn::Now(stop)
+                Turn::Now(event, stop)
             }
-            (Some(run), Some(event)) if QUEUED.contains(&event.trigger.kind.as_str()) => {
+            Some(run) if is_queued => {
                 run.waiting.push_back(event);
                 Turn::Later
             }
-            _ => Turn::Skipped,
+            Some(_) => Turn::Skipped(event),
         }
     }
 
@@ -188,7 +220,11 @@ impl<W: World> Engine<W> {
 
     fn run(&self, found: &Macro, values: &Params, stop: &Stop) -> Progress {
         if self.starts_too_often(&found.id) {
-            let reason = format!("Berjalan lebih dari {RUNS_PER_MINUTE} kali dalam satu menit, jadi ditahan dulu");
+            let reason = say!(
+                "Berjalan lebih dari {} kali dalam satu menit, jadi ditahan dulu",
+                "Ran more than {} times in a minute, so it is held back",
+                RUNS_PER_MINUTE
+            );
             return Progress::Failed { action: String::new(), reason };
         }
         match self.run_actions(&found.actions, values, stop) {
@@ -218,13 +254,19 @@ impl<W: World> Engine<W> {
             }
             if action.kind == IF {
                 // An error here must not count as "no", which would run the wrong branch.
-                let condition = action.condition.as_ref().ok_or("Syaratnya belum dipilih".to_string());
+                let condition =
+                    action.condition.as_ref().ok_or_else(|| say!("Syaratnya belum dipilih", "No condition was chosen"));
                 let met = condition.and_then(|condition| self.holds(condition, values));
                 let met = met.map_err(|reason| (IF.to_string(), reason))?;
                 self.run_actions(if met { &action.then } else { &action.otherwise }, values, stop)?;
             } else {
-                let params = substitute(&action.params, &self.all_values(values));
-                self.world.perform(&action.kind, &params, stop).map_err(|reason| (action.kind.clone(), reason))?;
+                let values = self.all_values(values);
+                let params = match action.kind.as_str() {
+                    COMMAND => substitute_command(&action.params, &values),
+                    _ => Ok(substitute(&action.params, &values)),
+                };
+                let done = params.and_then(|params| self.world.perform(&action.kind, &params, stop));
+                done.map_err(|reason| (action.kind.clone(), reason))?;
             }
         }
         Ok(())

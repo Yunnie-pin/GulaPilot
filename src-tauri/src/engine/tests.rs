@@ -1,4 +1,4 @@
-use super::{Engine, Progress, Stop, World};
+use super::{Engine, Progress, Report, Stop, World};
 use crate::{
     model::{Action, Macro, Step},
     params::Params,
@@ -12,9 +12,16 @@ use std::{
 };
 
 #[derive(Default)]
-struct Recorder(Arc<Mutex<Vec<String>>>);
+struct Recorder {
+    done: Done,
+    paused: bool,
+}
 
 impl World for Recorder {
+    fn is_paused(&self) -> bool {
+        self.paused
+    }
+
     fn values(&self) -> Params {
         Params::from([("nama".into(), "Gula".into())])
     }
@@ -34,7 +41,7 @@ impl World for Recorder {
         if kind == "tunggu" {
             stop.wait(Duration::from_millis(params["millis"].parse().unwrap()));
         }
-        self.0.lock().unwrap().push(params.get("title").cloned().unwrap_or_default());
+        self.done.lock().unwrap().push(params.get("title").cloned().unwrap_or_default());
         Ok(())
     }
 }
@@ -45,12 +52,12 @@ type Results = Receiver<(String, Progress)>;
 fn engine(macros: Vec<Macro>) -> (Arc<Engine<Recorder>>, Done, Results) {
     let (send, results) = channel();
     let world = Recorder::default();
-    let done = world.0.clone();
+    let done = world.done.clone();
     let engine = Engine::new(
         world,
         move || macros.clone(),
-        move |id, progress| {
-            let _ = send.send((id.to_string(), progress));
+        move |report: Report| {
+            let _ = send.send((report.found.id.clone(), report.progress));
         },
     );
     (engine, done, results)
@@ -187,7 +194,45 @@ fn a_macro_that_keeps_starting_is_held_back() {
 #[test]
 fn a_test_run_ignores_the_switch_and_the_conditions() {
     let sample = Macro { enabled: false, constraints: vec![Step::new("tidak", &[])], ..sample(vec![note("a")]) };
-    let (engine, _, results) = engine(vec![sample]);
-    engine.run_now("m");
+    let (engine, _, results) = engine(vec![]);
+    engine.run_now(sample.clone());
     assert_eq!(finish(&results), Progress::Completed);
+}
+
+#[test]
+fn starts_nothing_while_paused() {
+    let (send, results) = channel();
+    let found = sample(vec![note("a")]);
+    let world = Recorder { paused: true, ..Recorder::default() };
+    let engine =
+        Engine::new(world, move || vec![found.clone()], move |report: Report| drop(send.send(report.progress)));
+    engine.fire(&key(), Params::new());
+    let progress = results.recv_timeout(Duration::from_secs(3)).unwrap();
+    assert_eq!(progress, Progress::Skipped { condition: "paused".into() });
+}
+
+#[test]
+fn tells_what_started_the_run_and_how_long_it_took() {
+    let (send, results) = channel();
+    let found = sample(vec![Action::new("tunggu", &[("millis", "50")])]);
+    let report = move |report: Report| {
+        let kind = report.trigger.map(|trigger| trigger.kind.clone());
+        drop(send.send((kind, report.values.clone(), report.time, report.progress)));
+    };
+    let engine = Engine::new(Recorder::default(), move || vec![found.clone()], report);
+    engine.fire(&key(), Params::from([("name".into(), "a.pdf".into())]));
+    results.recv_timeout(Duration::from_secs(3)).unwrap();
+    let (kind, values, time, progress) = results.recv_timeout(Duration::from_secs(3)).unwrap();
+    assert_eq!((kind.as_deref(), values["trigger.name"].as_str()), (Some("hotkey"), "a.pdf"));
+    assert_eq!(progress, Progress::Completed);
+    assert!(time >= Duration::from_millis(50));
+}
+
+#[test]
+fn a_file_name_cannot_add_to_a_command() {
+    let command = Action::new("run_command", &[("command", "type \"{trigger.name}\"")]);
+    let (engine, done, results) = engine(vec![sample(vec![command])]);
+    engine.fire(&key(), Params::from([("name".into(), "a & del b.pdf".into())]));
+    assert!(matches!(finish(&results), Progress::Failed { action, .. } if action == "run_command"));
+    assert!(done.lock().unwrap().is_empty());
 }

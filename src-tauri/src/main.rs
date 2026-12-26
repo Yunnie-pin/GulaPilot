@@ -1,93 +1,70 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod battery;
+mod clock;
+mod command;
+mod commands;
 mod conditions;
 mod desktop;
+mod drives;
 mod engine;
 mod files;
+mod history;
+mod http;
+mod keyboard;
+mod lang;
 mod layout;
 mod model;
 mod open;
 mod params;
+mod settings;
 mod store;
+mod system;
+mod transfer;
 mod triggers;
 
 use desktop::Desktop;
-use engine::{Engine, Progress};
-use model::Macro;
+use engine::{Engine, Progress, Report};
+use history::Entry;
+use model::{Macro, Step};
 use params::Params;
-use serde::Serialize;
+use settings::Settings;
 use std::{
     collections::HashMap,
+    env,
+    path::PathBuf,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     thread,
 };
 use store::Stored;
 use tauri::{
-    App, AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    App, AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use triggers::Triggers;
 
+const TRAY: &str = "main";
+
 struct Pilot {
     macros: Arc<Stored<Vec<Macro>>>,
+    variables: Arc<Stored<Params>>,
+    settings: Arc<Stored<Settings>>,
     engine: Arc<Engine<Desktop>>,
     places: Params,
     triggers: Mutex<Triggers>,
+    /// Why a macro cannot be listened to, by its id.
     problems: Mutex<HashMap<String, String>>,
 }
 
-/// The latest result of each macro, by its id.
-#[derive(Default)]
-struct Results(Mutex<HashMap<String, Progress>>);
-
-#[derive(Serialize)]
-struct MacroView {
-    #[serde(rename = "macro")]
-    content: Macro,
-    enabled: bool,
-    result: Option<Progress>,
-    problem: Option<String>,
+struct Results {
+    /// The latest result of each macro, by its id.
+    latest: Mutex<HashMap<String, Progress>>,
+    history: Stored<Vec<Entry>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[tauri::command]
-fn macros(app: AppHandle) -> Vec<MacroView> {
-    let pilot = app.state::<Pilot>();
-    let results = app.state::<Results>();
-    let (results, problems) = (lock(&results.0), lock(&pilot.problems));
-    let view = |content: Macro| MacroView {
-        enabled: content.enabled,
-        result: results.get(&content.id).cloned(),
-        problem: problems.get(&content.id).cloned(),
-        content,
-    };
-    pilot.macros.get().into_iter().map(view).collect()
-}
-
-#[tauri::command]
-fn set_enabled(app: AppHandle, id: &str, enabled: bool) -> Result<(), String> {
-    app.state::<Pilot>().macros.update(|macros| {
-        for found in macros.iter_mut().filter(|found| found.id == id) {
-            found.enabled = enabled;
-        }
-    })?;
-    listen(&app);
-    Ok(())
-}
-
-#[tauri::command]
-fn run(app: AppHandle, id: &str) {
-    app.state::<Pilot>().engine.run_now(id);
-}
-
-#[tauri::command]
-fn stop(app: AppHandle) {
-    app.state::<Pilot>().engine.stop_all();
 }
 
 fn listen(app: &AppHandle) {
@@ -97,37 +74,60 @@ fn listen(app: &AppHandle) {
     let _ = app.emit("changed", ());
 }
 
-fn record(app: &AppHandle, id: &str, progress: Progress) {
-    // The run that is still busy says more than the attempt that was skipped.
-    if progress != Progress::Busy {
-        lock(&app.state::<Results>().0).insert(id.into(), progress);
-        let _ = app.emit("changed", ());
+fn record(app: &AppHandle, settings: &Stored<Settings>, report: Report) {
+    let results = app.state::<Results>();
+    if report.progress != Progress::Running {
+        let _ = results.history.update(|entries| history::add(entries, Entry::new(&report)));
     }
+    // The run that is still busy says more than the attempt that was skipped.
+    if report.progress != Progress::Busy {
+        let earlier = lock(&results.latest).insert(report.found.id.clone(), report.progress.clone());
+        // One notification for a macro that keeps failing on every file.
+        let failed_before = matches!(earlier, Some(Progress::Failed { .. }));
+        if let Progress::Failed { reason, .. } = &report.progress
+            && !failed_before
+            && settings.get().notify_failures
+        {
+            let title = say!("{} gagal", "{} failed", report.found.name);
+            let _ = desktop::notify(&app.config().identifier, &title, reason);
+        }
+    }
+    let _ = app.emit("changed", ());
 }
 
 fn set_up(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
     let folder = app.path().app_data_dir()?;
-    let place = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
-    let places = Params::from([
+    let place = |path: PathBuf| path.to_string_lossy().into_owned();
+    let mut places = Params::from([
         ("downloads".into(), place(app.path().download_dir()?)),
         ("documents".into(), place(app.path().document_dir()?)),
     ]);
-    let macros = Arc::new(Stored::open(folder.join("macros.json"), model::examples)?);
+    places.extend(desktop::default_browser().map(|browser| ("browser".into(), browser)));
+    let settings = Arc::new(Stored::open(folder.join("settings.json"), Settings::default)?);
+    lang::set(settings.get().language);
+    let macros = Arc::new(Stored::open(folder.join("macros.json"), Vec::new)?);
+    let variables = Arc::new(Stored::open(folder.join("variables.json"), Params::new)?);
+    let history = Stored::open(folder.join("history.json"), Vec::new)?;
+
     let desktop = Desktop {
         app_id: app.config().identifier.clone(),
         places: places.clone(),
-        variables: Arc::new(Stored::open(folder.join("variables.json"), Params::new)?),
+        variables: Arc::clone(&variables),
+        settings: Arc::clone(&settings),
     };
     desktop.register_notifications()?;
+    app.manage(Results { latest: Mutex::default(), history });
+    let (stored, handle, shared) = (Arc::clone(&macros), app.clone(), Arc::clone(&settings));
+    let engine = Engine::new(desktop, move || stored.get(), move |report| record(&handle, &shared, report));
+    let (triggers, problems) = Default::default();
+    app.manage(Pilot { macros, variables, settings, engine, places, triggers, problems });
 
-    let (stored, handle) = (Arc::clone(&macros), app.clone());
-    let engine = Engine::new(desktop, move || stored.get(), move |id, progress| record(&handle, id, progress));
-    app.manage(Results::default());
-    app.manage(Pilot { macros, engine, places, triggers: Mutex::default(), problems: Mutex::default() });
     add_tray(app)?;
     listen(app);
-    if !lock(&app.state::<Pilot>().problems).is_empty() {
+    if env::args().any(|argument| argument == settings::IN_TRAY) {
+        app.state::<Pilot>().engine.fire(&Step::new("boot", &[]), Params::new());
+    } else {
         show_window(app);
     }
     Ok(())
@@ -144,19 +144,30 @@ fn show_window(app: &AppHandle) {
     thread::spawn(move || {
         WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
             .title("GulaPilot")
-            .inner_size(1000.0, 480.0)
-            .min_inner_size(480.0, 360.0)
+            .inner_size(1200.0, 780.0)
+            .min_inner_size(1000.0, 600.0)
+            .center()
             .build()
+            .map(|window| desktop::darken_title_bar(&window))
     });
 }
 
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = |id: &str, text: String| MenuItem::with_id(app, id, text, true, None::<&str>);
+    Menu::with_items(
+        app,
+        &[
+            &item("open", say!("Buka GulaPilot", "Open GulaPilot"))?,
+            &item("stop", say!("Hentikan yang berjalan", "Stop what is running"))?,
+            &item("quit", say!("Keluar", "Quit"))?,
+        ],
+    )
+}
+
 fn add_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Buka GulaPilot", true, None::<&str>)?;
-    let stop = MenuItem::with_id(app, "stop", "Hentikan yang berjalan", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
-    let mut tray = TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip("GulaPilot")
-        .menu(&Menu::with_items(app, &[&open, &stop, &quit])?)
+        .menu(&tray_menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_window(app),
@@ -180,13 +191,17 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_window(app)))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![macros, set_enabled, run, stop])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(commands::all())
         .setup(set_up)
         .build(tauri::generate_context!())
         .expect("GulaPilot gagal dimulai")
-        .run(|_, event| {
-            if let RunEvent::ExitRequested { api, code: None, .. } = event {
-                api.prevent_exit();
+        .run(|app, event| {
+            match event {
+                RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+                // The window may have closed while it recorded a shortcut, with all of them at rest.
+                RunEvent::WindowEvent { event: WindowEvent::Destroyed, .. } => listen(app),
+                _ => {}
             }
         });
 }

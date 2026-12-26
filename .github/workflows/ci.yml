@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=moderate
+
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo fmt --check
+      # The engine embeds the built interface.
+      - run: npm ci
+        working-directory: .
+      - run: npm run build
+        working-directory: .
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --file src-tauri/Cargo.lock
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      SIZE_BUDGET_BYTES: 5242880 # 5 MB
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup update stable --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # PowerShell drops the first "--".
+      - run: npm run tauri build -- -- --locked
+        shell: bash
+      - name: Check the size
+        run: |
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          "SETUP=$setup" >> $env:GITHUB_ENV
+          "Installer: {0:N0} KB of {1:N0} KB" -f ($setup.Length / 1KB), ($env:SIZE_BUDGET_BYTES / 1KB) >> $env:GITHUB_STEP_SUMMARY
+          if ($setup.Length -gt $env:SIZE_BUDGET_BYTES) { throw "The installer is larger than $env:SIZE_BUDGET_BYTES bytes" }
+      - name: Install, upgrade and uninstall
+        shell: powershell
+        run: ./scripts/check-installer.ps1 -Setup $env:SETUP
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14

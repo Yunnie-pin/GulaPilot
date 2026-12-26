@@ -1,4 +1,4 @@
-use super::{Params, Read, substitute};
+use super::{Params, Read, substitute, substitute_command};
 
 fn params(pairs: &[(&str, &str)]) -> Params {
     pairs.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect()
@@ -42,4 +42,23 @@ fn substitutes_known_names_only() {
     let values = params(&[("nama", "Gula {x}"), ("trigger.path", "C:\\a.pdf")]);
     let done = substitute(&params(&[("text", "{ nama } {trigger.path} {lain} {{nama} {")]), &values);
     assert_eq!(done["text"], "Gula {x} C:\\a.pdf {lain} {Gula {x} {");
+}
+
+#[test]
+fn inserts_values_safely_into_addresses_and_json() {
+    let values = params(&[("isi", "a b&\"c\"\n")]);
+    let filled =
+        substitute(&params(&[("url", "https://x.id/?q={url:isi}"), ("body", "{\"t\":\"{json:isi}\"}")]), &values);
+    assert_eq!(filled["url"], "https://x.id/?q=a%20b%26%22c%22%0A");
+    assert_eq!(filled["body"], r#"{"t":"a b&\"c\"\n"}"#);
+}
+
+#[test]
+fn keeps_a_value_from_adding_to_a_command() {
+    let command = params(&[("command", "type \"{trigger.name}\"")]);
+    let named = |name: &str| substitute_command(&command, &params(&[("trigger.name", name), ("lain", "a & b")]));
+    assert_eq!(named("laporan (2).pdf").unwrap()["command"], "type \"laporan (2).pdf\"");
+    for name in ["a & del b", "a\" & del b", "%PATH%", "a|b", "a^b", "a\nb", "a!b", "a>b"] {
+        assert!(named(name).unwrap_err().contains("trigger.name"), "{name}");
+    }
 }

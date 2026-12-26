@@ -2,6 +2,7 @@ use super::Desktop;
 use crate::{
     engine::{Stop, World},
     params::Params,
+    settings::Settings,
     store::Stored,
 };
 use std::{fs, sync::Arc};
@@ -10,7 +11,8 @@ use tempfile::{TempDir, tempdir};
 fn desktop() -> (Desktop, TempDir) {
     let dir = tempdir().unwrap();
     let variables = Arc::new(Stored::open(dir.path().join("variables.json"), Params::new).unwrap());
-    (Desktop { app_id: "gulapilot.test".into(), places: Params::new(), variables }, dir)
+    let settings = Arc::new(Stored::open(dir.path().join("settings.json"), Settings::default).unwrap());
+    (Desktop { app_id: "gulapilot.test".into(), places: Params::new(), variables, settings }, dir)
 }
 
 fn perform(desktop: &Desktop, kind: &str, pairs: &[(&str, &str)]) -> Result<(), String> {

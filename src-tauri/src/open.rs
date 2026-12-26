@@ -1,3 +1,4 @@
+use crate::say;
 use windows::{
     Win32::{
         System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize},
@@ -19,15 +20,18 @@ pub fn open(target: &str) -> Result<(), String> {
         ..Default::default()
     };
 
-    let result = unsafe {
-        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        let result = ShellExecuteExW(&mut info);
-        if com.is_ok() {
-            CoUninitialize();
-        }
-        result
-    };
-    result.map_err(|error| format!("{target} tidak bisa dibuka: {}", error.message()))
+    let result = with_com(|| unsafe { ShellExecuteExW(&mut info) });
+    result.map_err(|error| say!("{} tidak bisa dibuka: {}", "{} cannot be opened: {}", target, error.message()))
+}
+
+/// Many parts of Windows only work on a thread that has started COM.
+pub fn with_com<T>(work: impl FnOnce() -> T) -> T {
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    let result = work();
+    if com.is_ok() {
+        unsafe { CoUninitialize() };
+    }
+    result
 }
 
 #[cfg(test)]

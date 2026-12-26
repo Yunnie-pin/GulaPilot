@@ -28,22 +28,10 @@ impl Threshold {
     pub fn matches(&self, level: i64) -> bool {
         if self.above { level > self.percent } else { level < self.percent }
     }
-}
 
-/// Notices the moment the threshold starts to match; the first reading is only a baseline.
-pub struct Crossing {
-    threshold: Threshold,
-    matched: Option<bool>,
-}
-
-impl Crossing {
-    pub fn new(params: &Params) -> Result<Self, String> {
-        Ok(Self { threshold: Threshold::new(params)?, matched: None })
-    }
-
-    pub fn update(&mut self, level: i64) -> bool {
-        let matches = self.threshold.matches(level);
-        self.matched.replace(matches) == Some(false) && matches
+    /// Whether it starts to match with this reading.
+    pub fn is_crossed(&self, before: i64, after: i64) -> bool {
+        self.matches(after) && !self.matches(before)
     }
 }
 

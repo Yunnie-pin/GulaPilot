@@ -1,3 +1,4 @@
+use crate::say;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fs,
@@ -59,7 +60,7 @@ fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
 }
 
 fn describe(path: &Path, error: std::io::Error) -> String {
-    format!("{} tidak bisa disimpan atau dibaca: {error}", path.display())
+    say!("{} tidak bisa disimpan atau dibaca: {}", "{} cannot be saved or read: {}", path.display(), error)
 }
 
 #[cfg(test)]

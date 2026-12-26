@@ -1,7 +1,7 @@
 use super::{Facts, holds};
 use crate::{model::Step, params::Params};
 
-const MONDAY_NIGHT: Facts = Facts { weekday: 0, minutes: 23 * 60, battery: Some(30), charging: false };
+const MONDAY_NIGHT: Facts = Facts { weekday: 0, minutes: 23 * 60, battery: Some(30), charging: false, front: None };
 
 fn check(kind: &str, pairs: &[(&str, &str)], facts: &Facts) -> Result<bool, String> {
     let variables = Params::from([("jumlah".into(), "10".into()), ("mode".into(), "kerja".into())]);
@@ -49,4 +49,12 @@ fn compares_variables_as_numbers_or_text() {
 #[test]
 fn unknown_conditions_are_errors() {
     assert!(check("wifi_state", &[], &MONDAY_NIGHT).is_err());
+}
+
+#[test]
+fn knows_the_program_in_front() {
+    let coding = Facts { front: Some("Code.exe".into()), ..MONDAY_NIGHT };
+    assert_eq!(check("program_active", &[("program", "code.EXE")], &coding), Ok(true));
+    assert_eq!(check("program_active", &[("program", "Zoom.exe")], &coding), Ok(false));
+    assert_eq!(check("program_active", &[("program", "Zoom.exe")], &MONDAY_NIGHT), Ok(false));
 }
