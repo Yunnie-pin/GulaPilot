@@ -9,8 +9,8 @@
 3. Wait until CI is green, then push the tag:
 
    ```powershell
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 4. Open the draft on the Releases page, download the installer and try it on a real computer.
@@ -36,5 +36,5 @@ The installer is not signed, so Windows SmartScreen shows a warning until enough
 Without one, users can still check where a file came from:
 
 ```powershell
-gh attestation verify GulaPilot_0.1.0_x64-setup.exe --repo Yunnie-pin/GulaPilot
+gh attestation verify GulaPilot_X.Y.Z_x64-setup.exe --repo Yunnie-pin/GulaPilot
 ```
