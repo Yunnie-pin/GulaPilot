@@ -3,6 +3,7 @@ import { ArrowLeft, Check, MousePointerClick, Pencil, Play, Undo2 } from "lucide
 import { useEffect, useRef, useState } from "react"
 import { type Macro, type Progress, run, saveMacro } from "../api"
 import { add, allSteps, type Draft, edit, find, open, type Place, toAction, toMacro, undo } from "../logic/draft"
+import { needsCheck } from "../logic/assistant"
 import { isComplete } from "../logic/steps"
 import { type Route, useApp } from "../parts/app"
 import { describeReason } from "../parts/result"
@@ -15,6 +16,7 @@ import { StepTree } from "./StepTree"
 type EditorProps = {
   macro: Macro
   isNew: boolean
+  isGuessed?: boolean
   result?: Progress
   /** Where the user wants to go; the editor first asks about changes that are not saved. */
   next?: Route
@@ -36,21 +38,29 @@ function describeTry(result: Progress | undefined, text: Text) {
   return result && (describeReason(result, text) ?? text.history.results[result.state])
 }
 
-export function Editor({ macro, isNew, result, next, onLeave, onStay }: EditorProps) {
+export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave, onStay }: EditorProps) {
   const text = useText()
   const { go, attempt } = useApp()
   const [history, setHistory] = useState(() => ({ past: [] as Draft[], present: open(macro) }))
   const [saved, setSaved] = useState(isNew ? undefined : history.present)
   const [selected, setSelected] = useState<number>()
+  /** Steps with a guess of the AI that the user has not looked at. */
+  const [guessed, setGuessed] = useState<ReadonlySet<number>>(
+    () => new Set(isGuessed ? allSteps(history.present).filter((step) => needsCheck(toAction(step))).map(({ key }) => key) : []),
+  )
   const [picking, setPicking] = useState<Place>()
   const [problem, setProblem] = useState<string>()
   const [hasTried, setHasTried] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
 
   const draft = history.present
-  const isDirty = draft !== saved && (!isNew || saved !== undefined || history.past.length > 0)
+  const isDirty = draft !== saved && (!isNew || isGuessed || saved !== undefined || history.past.length > 0)
   const step = selected === undefined ? undefined : find(draft, selected)
 
+  const select = (key: number | undefined) => {
+    setSelected(key)
+    setGuessed(new Set([...guessed].filter((guess) => guess !== key)))
+  }
   const update = (changed: Draft, group?: string) => {
     setHistory((history) => edit(history, changed, group))
     setProblem(undefined)
@@ -134,7 +144,7 @@ export function Editor({ macro, isNew, result, next, onLeave, onStay }: EditorPr
         </label>
         <div className="tools">
           <span role="status" className={problem || (hasTried && result?.state === "failed") ? "bad" : undefined}>
-            {problem ?? tried ?? (isDirty ? text.editor.unsaved : saved ? text.editor.saved : "")}
+            {problem ?? tried ?? (isDirty ? text.editor.unsaved : saved ? (draft.enabled === false ? text.import.saved : text.editor.saved) : "")}
           </span>
           <IconButton
             icon={Undo2}
@@ -155,7 +165,8 @@ export function Editor({ macro, isNew, result, next, onLeave, onStay }: EditorPr
           draft={draft}
           selected={selected}
           showIncomplete={problem !== undefined}
-          onSelect={setSelected}
+          guessed={guessed}
+          onSelect={select}
           onAdd={setPicking}
           onChange={update}
         />

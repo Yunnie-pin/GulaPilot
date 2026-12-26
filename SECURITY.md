@@ -7,6 +7,7 @@ Only the latest release gets fixes.
 ## What GulaPilot protects
 
 - Imported macros arrive turned off, and their risky steps must be read before they are saved.
+- Macros written by an AI go through the same check, and are saved turned off. The text for the AI holds only what you wrote and the guide for writing macros, never your variables or other macros.
 - File names and variables cannot add another command to the Run a command action.
 - The history and error messages of HTTP requests leave out the address, headers and body.
 - GulaPilot runs without admin rights and sends no data except through the macros you make.

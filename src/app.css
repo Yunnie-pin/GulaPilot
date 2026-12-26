@@ -1223,3 +1223,33 @@ dialog footer {
   padding: 14px 0;
   border-top: 2px solid var(--line);
 }
+
+.assistant {
+  max-width: 820px;
+}
+
+.assistant section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 2px solid var(--line);
+}
+
+.assistant [role="status"]:empty {
+  display: none;
+}
+
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ideas button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 2px dashed var(--rim);
+  font-size: 14px;
+  text-align: left;
+}

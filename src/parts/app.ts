@@ -2,7 +2,11 @@ import { createContext, useContext } from "react"
 import type { Macro } from "../api"
 
 export type Screen = "macros" | "history" | "variables" | "settings"
-export type Route = { screen: Screen } | { screen: "editor"; macro: Macro; isNew: boolean } | { screen: "import"; file: string; macros: Macro[] }
+export type Route =
+  | { screen: Screen | "assistant" }
+  /** `isGuessed` when an AI made the macro, and its guesses are to be checked. */
+  | { screen: "editor"; macro: Macro; isNew: boolean; isGuessed?: boolean }
+  | { screen: "import"; file: string; macros: Macro[] }
 
 type AppActions = {
   go: (route: Route) => void

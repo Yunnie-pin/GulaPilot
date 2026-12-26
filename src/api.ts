@@ -74,6 +74,8 @@ export const saveSettings = (changed: Settings) => invoke<void>("save_settings",
 /** The macros in an exported file, turned off and not saved yet. */
 export const readExport = (path: string) => invoke<Macro[]>("read_export", { path })
 export const writeExport = (path: string, ids?: string[]) => invoke<void>("write_export", { path, ids })
+export type Chat = "openai" | "claude" | "gemini"
+export const openChat = (chat: Chat) => invoke<void>("open_chat", { chat })
 export const startWithWindows = (on: boolean) => invoke<void>("start_with_windows", { on })
 export const recordHotkey = (recording: boolean) => invoke<void>("record_hotkey", { recording })
 export const isHotkeyFree = (keys: string) => invoke<boolean>("is_hotkey_free", { keys })

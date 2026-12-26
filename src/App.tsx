@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { stop, useLive } from "./api"
 import { AppContext, type Route, type Screen } from "./parts/app"
 import { Button, IconButton } from "./parts/ui"
+import { AssistantScreen } from "./screens/Assistant"
 import { Editor } from "./screens/Editor"
 import { HistoryScreen } from "./screens/History"
 import { ImportScreen } from "./screens/Import"
@@ -65,7 +66,7 @@ export function App() {
           </div>
           <nav aria-label={text.mainMenu}>
             {NAV.map(([screen, Icon]) => {
-              const isCurrent = route.screen === screen || (screen === "macros" && (isEditing || route.screen === "import"))
+              const isCurrent = route.screen === screen || (screen === "macros" && (isEditing || route.screen === "import" || route.screen === "assistant"))
               return (
                 <button type="button" key={screen} aria-current={isCurrent ? "page" : undefined} onClick={() => go({ screen })}>
                   <Icon size={20} aria-hidden />
@@ -94,11 +95,13 @@ export function App() {
           {route.screen === "variables" && <VariablesScreen macros={macros} />}
           {route.screen === "settings" && <SettingsScreen settings={settings} hasMacros={macros.length > 0} />}
           {route.screen === "import" && <ImportScreen file={route.file} macros={route.macros} />}
+          {route.screen === "assistant" && <AssistantScreen />}
           {route.screen === "editor" && (
             <Editor
               key={route.macro.id}
               macro={route.macro}
               isNew={route.isNew}
+              isGuessed={route.isGuessed}
               result={latest[route.macro.id]}
               next={next}
               onLeave={(to) => {

@@ -6,12 +6,13 @@ use crate::{
     history::Entry,
     lang, layout, listen, lock,
     model::{self, Macro},
+    open,
     params::{Params, Read},
     say,
     settings::{self, Settings},
     transfer, tray_menu, triggers,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap},
     fs,
@@ -33,6 +34,14 @@ struct MacroView {
     /// When and how long the last run was; missing before the first one.
     last: Option<Entry>,
     problem: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Chat {
+    OpenAi,
+    Claude,
+    Gemini,
 }
 
 #[derive(Serialize)]
@@ -66,6 +75,7 @@ pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         is_hotkey_free,
         read_export,
         write_export,
+        open_chat,
     ]
 }
 
@@ -237,4 +247,14 @@ fn write_export(pilot: State<Pilot>, path: &Path, ids: Option<Vec<String>>) -> R
     }
     fs::write(path, transfer::write(macros))
         .map_err(|error| say!("File tidak bisa disimpan: {}", "The file cannot be saved: {}", error))
+}
+
+/// The window can only open these sites.
+#[tauri::command]
+fn open_chat(chat: Chat) -> Result<(), String> {
+    open::open(match chat {
+        Chat::OpenAi => "https://chatgpt.com/",
+        Chat::Claude => "https://claude.ai/new",
+        Chat::Gemini => "https://gemini.google.com/app",
+    })
 }

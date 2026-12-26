@@ -1,4 +1,4 @@
-import { Copy, Download, Ellipsis, FileInput, OctagonX, Play, Plus, Search, Trash2, TriangleAlert } from "lucide-react"
+import { Copy, Download, Ellipsis, FileInput, OctagonX, Play, Plus, Search, Sparkles, Trash2, TriangleAlert } from "lucide-react"
 import { Fragment, useState } from "react"
 import { deleteMacro, type Macro, type MacroView, type Progress, run, saveMacro, setEnabled, stop } from "../api"
 import { formatWhen } from "../logic/format"
@@ -124,6 +124,9 @@ export function MacroList({ macros, latest }: { macros: MacroView[]; latest: Rec
           </label>
           <Button icon={FileInput} onClick={() => void importMacros()}>
             {text.import.open}
+          </Button>
+          <Button icon={Sparkles} onClick={() => go({ screen: "assistant" })}>
+            {text.assistant.open}
           </Button>
           <Button
             icon={Plus}

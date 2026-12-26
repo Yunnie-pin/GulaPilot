@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, TriangleAlert } from "lucide-react"
+import { ArrowDown, ArrowUp, Eye, GripVertical, Plus, Trash2, TriangleAlert } from "lucide-react"
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react"
 import { type Draft, type DraftStep, move, type Place, remove, toAction } from "../logic/draft"
 import { describeStep, isComplete } from "../logic/steps"
@@ -9,6 +9,7 @@ type StepTreeProps = {
   draft: Draft
   selected?: number
   showIncomplete: boolean
+  guessed: ReadonlySet<number>
   onSelect: (key: number | undefined) => void
   onAdd: (place: Place) => void
   onChange: (draft: Draft, group?: string) => void
@@ -57,7 +58,7 @@ function useDrag({ draft, onChange }: StepTreeProps) {
 }
 
 export function StepTree(props: StepTreeProps) {
-  const { draft, selected, showIncomplete, onSelect, onAdd, onChange } = props
+  const { draft, selected, showIncomplete, guessed, onSelect, onAdd, onChange } = props
   const text = useText()
   const { dragging, grab } = useDrag(props)
 
@@ -82,6 +83,12 @@ export function StepTree(props: StepTreeProps) {
             <span className="missing bad">
               <TriangleAlert size={18} aria-hidden />
               {text.editor.fillIn}
+            </span>
+          )}
+          {!isMissing && guessed.has(key) && (
+            <span className="missing">
+              <Eye size={18} aria-hidden />
+              {text.assistant.check}
             </span>
           )}
           {kind === "do" && steps.length > 1 && (

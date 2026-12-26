@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="#what-a-macro-looks-like">Examples</a> ·
+  <a href="#describe-it-to-an-ai">AI</a> ·
   <a href="#a-look-inside">Screenshots</a> ·
   <a href="#install">Install</a> ·
   <a href="#works-with-gulamacro">GulaMacro</a> ·
@@ -21,9 +22,6 @@
 
 GulaPilot automates small jobs on Windows: when something happens and your conditions are met, it does what you chose. It waits in the tray, needs no account and no admin rights, and its installer is under 2 MB. It is the desktop sibling of [GulaMacro](https://github.com/Yunnie-pin/GulaMacro) for Android.
 
-> [!NOTE]
-> The first release is being prepared. Until then, [build GulaPilot yourself](#development).
-
 ## What a macro looks like
 
 <picture>
@@ -31,7 +29,7 @@ GulaPilot automates small jobs on Windows: when something happens and your condi
   <img src="docs/macros-dark.svg" width="100%" alt="Tidy downloads: a new PDF in Downloads moves to Documents. Work mode: Ctrl + Alt + K on weekdays opens VS Code and GitHub side by side. Save battery: below 20%, show a notification.">
 </picture>
 
-These three come with GulaPilot. Pick one, change what you like and save it, or start from scratch.
+These three come with GulaPilot. Pick one, change what you like and save it, start from scratch, or [describe what you want](#describe-it-to-an-ai).
 
 Any of these can be combined:
 
@@ -42,6 +40,16 @@ Any of these can be combined:
 | An app opens or closes | The battery is low or high | Type text, press keys, set the clipboard |
 | Windows starts, or the clock reaches a time | The charger is plugged in or not | Change the volume, lock or sleep |
 | The battery, charger or a USB drive changes | A variable has a certain value | Notify, send HTTP requests, run commands |
+
+## Describe it to an AI
+
+1. Choose **Ask an AI** and write what your computer should do.
+2. Choose ChatGPT, Claude or Gemini. GulaPilot copies your request and opens the site, where you paste it. Any other chat app works too.
+3. Paste the answer back into GulaPilot.
+
+Risky steps are shown in red and must be read first. The macro then opens in the editor, with the guesses of the AI marked **Check this**, and stays off until you turn it on.
+
+No API key is needed. GulaPilot itself sends nothing: only your request and the guide for writing macros are copied, never your variables or other macros.
 
 ## A look inside
 

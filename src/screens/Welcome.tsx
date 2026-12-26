@@ -1,4 +1,4 @@
-import { FileInput, Plus } from "lucide-react"
+import { FileInput, Plus, Sparkles } from "lucide-react"
 import { useLive } from "../api"
 import { useApp } from "../parts/app"
 import { useTransfer } from "../parts/transfer"
@@ -47,6 +47,9 @@ export function Welcome() {
         ))}
       </ul>
       <div className="tools">
+        <Button icon={Sparkles} onClick={() => go({ screen: "assistant" })}>
+          {text.assistant.openLong}
+        </Button>
         <Button
           icon={Plus}
           onClick={() => go({ screen: "editor", macro: emptyMacro(text.editor.newName), isNew: true })}

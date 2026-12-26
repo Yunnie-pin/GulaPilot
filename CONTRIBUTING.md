@@ -21,6 +21,7 @@ cargo test
 - Texts of the interface are in `src/text.ts`, and the engine uses `say!`. Write them in both English and Indonesian.
 - When something means the same as in GulaMacro, use the same type and field names, so that macros can still move between the two.
 - Mark actions that could harm someone in `src/logic/review.ts`.
+- Describe a new step in `src/logic/assistant-prompt.txt` as well, so that an AI can use it.
 - Avoid new dependencies unless they save a lot of code.
 
 `cargo test` moves one temporary file to the Recycle Bin, then deletes it from there.
