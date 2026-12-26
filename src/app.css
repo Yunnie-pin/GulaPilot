@@ -1,0 +1,141 @@
+:root {
+  --yellow: #ffcc00;
+  --ink: #17191b;
+  --bg: #d9dedc;
+  --card: #ffffff;
+  --text: var(--ink);
+  --mute: #4a5154;
+  --line: #aab3b1;
+  --bad: #b01030;
+  --button: var(--ink);
+  --button-text: #ffffff;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #23272a;
+    --card: #30363a;
+    --text: #f2f4f3;
+    --mute: #b7bfbd;
+    --line: #4d565a;
+    --bad: #ff8f9f;
+    --button: #f2f4f3;
+    --button-text: var(--ink);
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 "B612", sans-serif;
+}
+
+main {
+  padding: 28px 30px;
+}
+
+h1,
+h2,
+.sign {
+  margin: 0;
+  font-family: "Saira Condensed", sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+h1 {
+  font-size: 38px;
+}
+
+h2 {
+  font-size: 23px;
+}
+
+p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.failed {
+  color: var(--bad);
+}
+
+.macro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin: 22px 0 18px;
+  padding: 18px 0;
+  border-block: 2px solid var(--line);
+}
+
+.macro > div:first-child {
+  flex: 1 1 170px;
+}
+
+.route {
+  display: flex;
+  flex: 3 1 340px;
+  align-items: center;
+}
+
+.sign {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 2px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-size: 20px;
+}
+
+.when {
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+
+.do {
+  border-color: var(--text);
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--card);
+}
+
+.line {
+  flex: 1 1 24px;
+  height: 5px;
+  margin: 0 3px;
+  border-block: 2px solid var(--ink);
+  background: var(--yellow);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--button-text);
+  font: 700 15px "B612", sans-serif;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #2a70ee;
+  outline-offset: 2px;
+}
+
+svg {
+  flex: none;
+}
