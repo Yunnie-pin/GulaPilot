@@ -51,11 +51,17 @@ Risky steps are shown in red and must be read first. The macro then opens in the
 
 No API key is needed this way. GulaPilot itself sends nothing: only your request and the guide for writing macros are copied, never your variables or other macros.
 
+### Change a macro
+
+Open a macro and choose **Change with AI**. New and different steps are marked **Check this**, new risky ones must be read first, and nothing changes until you save. One **Undo** takes it all back.
+
+The AI sees the macro with its name, app names, file patterns and notifications. Addresses, file locations, commands, typed or copied texts, headers and values of variables are replaced by stand-ins such as `PRIVATE1`, and put back on your computer.
+
 ### Connect your own AI
 
 To skip the copying, choose **Your own AI** in Settings and enter an API key for Claude, ChatGPT, Gemini, DeepSeek or OpenRouter. A server that uses the OpenAI format works too, such as Ollama at `http://localhost:11434/v1`. **Write macro** then asks it directly.
 
-- Your request and the guide for writing macros go to that service, never your variables or other macros.
+- Your request and the guide for writing macros go to that service, and the macro when you ask to change it, with private values hidden. Values of variables and other macros never do.
 - When the answer cannot be used, GulaPilot asks for one correction. The service may charge for each request, also for one you cancel.
 - Windows encrypts the key for your account. It is not part of an export.
 

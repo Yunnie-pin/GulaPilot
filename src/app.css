@@ -853,6 +853,12 @@ dialog footer {
   white-space: nowrap;
 }
 
+@media (max-width: 1180px) {
+  .editor .wide {
+    display: none;
+  }
+}
+
 .editor [role="status"] {
   color: var(--mute);
   font-size: 14px;

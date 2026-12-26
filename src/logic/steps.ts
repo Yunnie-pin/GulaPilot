@@ -35,7 +35,8 @@ import type { Section } from "./draft"
 import { hotkeyNames } from "./hotkey"
 
 type FieldKind =
-  | { kind: "text"; optional?: boolean; hint?: keyof Text["valueHints"]; lines?: boolean }
+  /** `isPrivate` when it may hold a password or other things that no AI should see. */
+  | { kind: "text"; isPrivate?: boolean; optional?: boolean; hint?: keyof Text["valueHints"]; lines?: boolean }
   | { kind: "variable" | "days"; optional?: boolean }
   | { kind: "time" | "hotkey" | "keys" | "program" | "target" | "url" | "folder" | "file" }
   | { kind: "number"; min: number; max: number; scale?: number }
@@ -84,8 +85,8 @@ function windowFields({ layout = "columns" }: Params): Field[] {
 const requestFields = ({ method }: Params): Field[] => [
   { kind: "choice", param: "method", label: "method", options: ["GET", "POST"] },
   { kind: "url", param: "url", label: "url" },
-  ...(method === "POST" ? [{ kind: "text", param: "body", label: "body", optional: true, lines: true, hint: "json" } as const] : []),
-  { kind: "text", param: "headers", label: "headers", optional: true, lines: true, hint: "headers" },
+  ...(method === "POST" ? [{ kind: "text", param: "body", label: "body", isPrivate: true, optional: true, lines: true, hint: "json" } as const] : []),
+  { kind: "text", param: "headers", label: "headers", isPrivate: true, optional: true, lines: true, hint: "headers" },
   { kind: "variable", param: "save_to", label: "saveTo", optional: true },
 ]
 
@@ -143,7 +144,7 @@ export const STEPS: Record<string, Definition> = {
     fields: [
       variableName,
       { kind: "choice", param: "op", label: "comparison", options: ["equals", "not_equals", "greater", "less"] },
-      { kind: "text", param: "value", label: "value", optional: true },
+      { kind: "text", param: "value", label: "value", isPrivate: true, optional: true },
     ],
   },
   open: { icon: AppWindow, start: { target: "" }, fields: [{ kind: "target", param: "target", label: "target" }] },
@@ -168,13 +169,13 @@ export const STEPS: Record<string, Definition> = {
   type_text: {
     icon: TextCursorInput,
     start: { text: "" },
-    fields: [{ kind: "text", param: "text", label: "typed", lines: true, hint: "values" }],
+    fields: [{ kind: "text", param: "text", label: "typed", isPrivate: true, lines: true, hint: "values" }],
   },
   press_keys: { icon: Keyboard, start: { keys: "" }, fields: [{ kind: "keys", param: "keys", label: "pressed" }] },
   set_clipboard: {
     icon: ClipboardCopy,
     start: { text: "" },
-    fields: [{ kind: "text", param: "text", label: "copied", lines: true, hint: "values" }],
+    fields: [{ kind: "text", param: "text", label: "copied", isPrivate: true, lines: true, hint: "values" }],
   },
   set_volume: {
     icon: Volume2,
@@ -187,7 +188,7 @@ export const STEPS: Record<string, Definition> = {
   run_command: {
     icon: SquareTerminal,
     start: { command: "" },
-    fields: [{ kind: "text", param: "command", label: "command", hint: "command" }],
+    fields: [{ kind: "text", param: "command", label: "command", isPrivate: true, hint: "command" }],
   },
   notify: {
     icon: Bell,
@@ -206,7 +207,7 @@ export const STEPS: Record<string, Definition> = {
   set_variable: {
     icon: Variable,
     start: { name: "", value: "" },
-    fields: [variableName, { kind: "text", param: "value", label: "value", optional: true, hint: "values" }],
+    fields: [variableName, { kind: "text", param: "value", label: "value", isPrivate: true, optional: true, hint: "values" }],
   },
   increment_variable: {
     icon: Plus,

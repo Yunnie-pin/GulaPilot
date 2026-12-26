@@ -13,11 +13,11 @@ export function useWriter() {
   const [writing, setWriting] = useState<Writing>({ state: "idle" })
   const latest = useRef(0)
 
-  const write = async (question: string) => {
+  const write = async (question: string, old?: Macro) => {
     const run = ++latest.current
     const ask = (question: string) => (run === latest.current ? askAi(question) : Promise.reject(new Error("cancelled")))
     setWriting({ state: "working" })
-    const result = await writeMacro(question, ask).then(
+    const result = await writeMacro(question, ask, old).then(
       (macro): Writing => (macro ? { state: "done", macro } : { state: "unusable" }),
       (reason: unknown): Writing => ({ state: "failed", reason: String(reason) }),
     )

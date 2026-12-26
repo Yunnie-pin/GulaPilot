@@ -71,7 +71,7 @@ const KEYS =
   /^((Ctrl|Alt|Shift|Super)\+)*([A-Z\d]|F([1-9]|1\d|2[0-4])|Numpad\w+|Media\w+|Arrow(Up|Down|Left|Right)|Page(Up|Down)|Enter|Tab|Space|Backspace|Delete|Insert|Escape|Home|End|PrintScreen|Minus|Equal|Comma|Period|Semicolon|Slash|Backquote|BracketLeft|BracketRight|Backslash|Quote)$/
 
 /** A place or a value that GulaPilot fills in itself. */
-const isKnown = (value: string) => /^\{[\w.]+\}$/.test(value)
+export const isKnown = (value: string) => /^\{[\w.]+\}$/.test(value)
 
 /** Whether the engine would refuse this value. */
 function isWrong(field: Field, value: string) {
@@ -102,21 +102,37 @@ export function needsCheck(step: Action): boolean {
   return !Object.hasOwn(STEPS, step.type) || !isComplete(step) || fieldsOf(step)!.some((field) => isGuess(field, valueOf(field, params).trim()))
 }
 
+/** Takes the place of a private value in a macro that an AI is asked to change. */
+export const STAND_IN = /PRIVATE(\d{1,4})/g
+
+const partsOf = ({ condition, then = [], otherwise = [] }: Action) => [...(condition ? [condition] : []), ...then, ...otherwise]
+const stepsOf = ({ triggers, constraints = [], actions }: Macro): Action[] => [...triggers, ...constraints, ...actions]
+
+const typesIn = (steps: Action[]): string[] => steps.flatMap((step) => [step.type, ...typesIn(partsOf(step))])
+
 /** What the engine would refuse in this step and those inside it, in English for the AI. */
-function mistakesIn(step: Action): string[] {
-  const { type, params, condition, then = [], otherwise = [] } = step
-  const inside = [...(condition ? [condition] : []), ...then, ...otherwise].flatMap(mistakesIn)
+function mistakesIn(step: Action, kept: string[]): string[] {
+  const { type, params } = step
+  const inside = partsOf(step).flatMap((part) => mistakesIn(part, kept))
+  if (kept.includes(type)) return inside
   if (!Object.hasOwn(STEPS, type)) return [`the type "${type}" does not exist`, ...inside]
-  const wrong = (fieldsOf(step) ?? []).filter((field) => isWrong(field, valueOf(field, params).trim()))
+  const wrong = (fieldsOf(step) ?? []).filter((field) => {
+    const value = valueOf(field, params).trim()
+    return value.search(STAND_IN) < 0 && isWrong(field, value)
+  })
   return [...wrong.map((field) => `"${field.param}" of ${type} cannot be "${valueOf(field, params)}"`), ...inside]
 }
 
-/** Lets a connected AI write the macro. Each question costs the user money, so it gets only one chance to correct itself. */
-export async function writeMacro(question: string, ask: (question: string) => Promise<string>): Promise<Macro | undefined> {
+/**
+ * Lets a connected AI write a macro, or change `old`, which may hold steps that this app does not know. Each question costs the user money, so it gets
+ * only one chance to correct itself.
+ */
+export async function writeMacro(question: string, ask: (question: string) => Promise<string>, old?: Macro): Promise<Macro | undefined> {
+  const kept = old ? typesIn(stepsOf(old)).filter((type) => !Object.hasOwn(STEPS, type)) : []
   const answer = await ask(question)
   const macro = readAnswer(answer)
   const mistakes = macro
-    ? [...macro.triggers, ...(macro.constraints ?? []), ...macro.actions].flatMap(mistakesIn)
+    ? stepsOf(macro).flatMap((step) => mistakesIn(step, kept))
     : ["it holds no JSON object of a macro with triggers and actions"]
   if (mistakes.length === 0) return macro
   const correcting = ask(`${question}\n\nAn earlier answer was rejected because ${mistakes.join("; ")}. Correct it:\n${answer}`)

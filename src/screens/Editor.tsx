@@ -1,14 +1,16 @@
 import { getCurrentWindow } from "@tauri-apps/api/window"
-import { ArrowLeft, Check, MousePointerClick, Pencil, Play, Undo2 } from "lucide-react"
+import { ArrowLeft, Check, MousePointerClick, Pencil, Play, Sparkles, Undo2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { type Macro, type Progress, run, saveMacro } from "../api"
 import { add, allSteps, type Draft, edit, find, open, type Place, toAction, toMacro, undo } from "../logic/draft"
 import { needsCheck } from "../logic/assistant"
+import { differsFrom } from "../logic/change"
 import { isComplete } from "../logic/steps"
 import { type Route, useApp } from "../parts/app"
 import { describeReason } from "../parts/result"
 import { Button, Dialog, IconButton } from "../parts/ui"
 import { type Text, useText } from "../text"
+import { ChangeScreen } from "./Change"
 import { StepPanel } from "./StepPanel"
 import { StepPicker } from "./StepPicker"
 import { StepTree } from "./StepTree"
@@ -49,6 +51,7 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
     () => new Set(isGuessed ? allSteps(history.present).filter((step) => needsCheck(toAction(step))).map(({ key }) => key) : []),
   )
   const [picking, setPicking] = useState<Place>()
+  const [isChanging, setIsChanging] = useState(false)
   const [problem, setProblem] = useState<string>()
   const [hasTried, setHasTried] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
@@ -71,6 +74,14 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
     setProblem(found)
     return !found
   }
+  const takeOver = (changed: Macro) => {
+    const next = open(changed)
+    const isDifferent = differsFrom(toMacro(draft))
+    update(next)
+    setSelected(undefined)
+    setGuessed(new Set(allSteps(next).filter((step) => isDifferent(toAction(step))).map(({ key }) => key)))
+    setIsChanging(false)
+  }
   const save = async () => {
     if (!check() || !(await attempt(saveMacro(toMacro(draft))))) return false
     setSaved(draft)
@@ -80,11 +91,11 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
     if (check() && (await attempt(run(toMacro(draft))))) setHasTried(true)
   }
 
-  const keys = useRef({ save, undo: () => {} })
-  keys.current = { save, undo: () => setHistory(undo) }
+  const keys = useRef({ save, undo: () => {}, areOff: false })
+  keys.current = { save, undo: () => setHistory(undo), areOff: isChanging }
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return
+      if (!event.ctrlKey || event.altKey || keys.current.areOff || document.querySelector("dialog[open]")) return
       const command = { s: keys.current.save, z: keys.current.undo }[event.key.toLowerCase()]
       if (!command) return
       event.preventDefault()
@@ -114,18 +125,44 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
   }
   const tried = hasTried ? describeTry(result, text) : undefined
 
+  const leaving = isDirty && (next || isClosing) && (
+    <Dialog title={text.editor.leave} hint={text.editor.leaveHint} onClose={stay}>
+      <footer>
+        <Button look="ghost" onClick={leave}>
+          {text.editor.discard}
+        </Button>
+        <Button onClick={stay}>{text.cancel}</Button>
+        <Button look="primary" onClick={async () => ((await save()) ? leave() : stay())}>
+          {text.save}
+        </Button>
+      </footer>
+    </Dialog>
+  )
+
+  if (isChanging) {
+    return (
+      <>
+        <ChangeScreen macro={toMacro(draft)} onClose={() => setIsChanging(false)} onChange={takeOver} />
+        {leaving}
+      </>
+    )
+  }
+
   if (picking) {
     return (
-      <StepPicker
-        place={picking}
-        onClose={() => setPicking(undefined)}
-        onPick={(action) => {
-          const added = add(draft, picking, action)
-          update(added.draft)
-          setSelected(added.key)
-          setPicking(undefined)
-        }}
-      />
+      <>
+        <StepPicker
+          place={picking}
+          onClose={() => setPicking(undefined)}
+          onPick={(action) => {
+            const added = add(draft, picking, action)
+            update(added.draft)
+            setSelected(added.key)
+            setPicking(undefined)
+          }}
+        />
+        {leaving}
+      </>
     )
   }
 
@@ -152,6 +189,15 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
             disabled={history.past.length === 0}
             onClick={() => setHistory(undo)}
           />
+          <Button
+            icon={Sparkles}
+            aria-label={text.change.open}
+            title={text.change.open}
+            disabled={draft.actions.length === 0}
+            onClick={() => setIsChanging(true)}
+          >
+            <span className="wide">{text.change.open}</span>
+          </Button>
           <Button icon={Play} onClick={() => void tryNow()}>
             {text.editor.run}
           </Button>
@@ -182,19 +228,7 @@ export function Editor({ macro, isNew, isGuessed = false, result, next, onLeave,
           )}
         </section>
       </div>
-      {isDirty && (next || isClosing) && (
-        <Dialog title={text.editor.leave} hint={text.editor.leaveHint} onClose={stay}>
-          <footer>
-            <Button look="ghost" onClick={leave}>
-              {text.editor.discard}
-            </Button>
-            <Button onClick={stay}>{text.cancel}</Button>
-            <Button look="primary" onClick={async () => ((await save()) ? leave() : stay())}>
-              {text.save}
-            </Button>
-          </footer>
-        </Dialog>
-      )}
+      {leaving}
     </div>
   )
 }
