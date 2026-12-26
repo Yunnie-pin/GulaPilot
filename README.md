@@ -1,62 +1,135 @@
-# GulaPilot
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.svg">
+    <img src="docs/banner-dark.svg" width="100%" alt="GulaPilot: when something happens on your PC, your macro takes it from there">
+  </picture>
+</h1>
 
-Otomasi untuk Windows: saat sesuatu terjadi dan syaratnya terpenuhi, GulaPilot menjalankan aksi yang Anda pilih. Saudara desktop dari [GulaMacro](https://github.com/Yunnie-pin/GulaMacro).
+<p align="center">
+  <a href="https://github.com/Yunnie-pin/GulaPilot/actions/workflows/ci.yml"><img src="https://github.com/Yunnie-pin/GulaPilot/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-ffcc00.svg?labelColor=17191b" alt="License: GPLv3"></a>
+</p>
 
-> Rilis pertama sedang disiapkan. Sampai saat itu, [buat sendiri programnya](#pengembangan).
+<p align="center">
+  <a href="#what-a-macro-looks-like">Examples</a> ·
+  <a href="#a-look-inside">Screenshots</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#works-with-gulamacro">GulaMacro</a> ·
+  <a href="#macro-format">Format</a> ·
+  <a href="#development">Development</a>
+</p>
 
-## Pasang
+GulaPilot automates small jobs on Windows: when something happens and your conditions are met, it does what you chose. It waits in the tray, needs no account and no admin rights, and its installer is under 2 MB. It is the desktop sibling of [GulaMacro](https://github.com/Yunnie-pin/GulaMacro) for Android.
 
-1. Unduh `GulaPilot_…_x64-setup.exe` dari halaman [Releases](https://github.com/Yunnie-pin/GulaPilot/releases).
-2. Buka filenya. Installernya belum ditandatangani, jadi Windows mungkin menampilkan peringatan: pilih **More info**, lalu **Run anyway**.
-3. Untuk memperbarui, pasang versi baru di atas versi lama. Makro dan pengaturan tetap ada.
+> [!NOTE]
+> The first release is being prepared. Until then, [build GulaPilot yourself](#development).
 
-Butuh Windows 10 atau 11 64-bit, tanpa hak admin. Saat dicopot, makro tetap disimpan kecuali Anda mencentang pilihan untuk menghapusnya.
+## What a macro looks like
 
-## Contoh makro
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/macros-light.svg">
+  <img src="docs/macros-dark.svg" width="100%" alt="Tidy downloads: a new PDF in Downloads moves to Documents. Work mode: Ctrl + Alt + K on weekdays opens VS Code and GitHub side by side. Save battery: below 20%, show a notification.">
+</picture>
 
-Saat pertama dibuka, pilih salah satu contoh, ubah seperlunya, lalu simpan. Makro berjalan setelah disimpan.
+These three come with GulaPilot. Pick one, change what you like and save it, or start from scratch.
 
-| Makro | Ketika | Kalau | Lakukan |
-|---|---|---|---|
-| Rapikan unduhan | PDF baru di Downloads | | Pindah ke Dokumen |
-| Mode kerja | `Ctrl + Alt + K` | Senin sampai Jumat | Buka VS Code dan GitHub, lalu tata berdampingan |
-| Hemat baterai | Baterai di bawah 20% | | Tampilkan notifikasi |
+Any of these can be combined:
 
-## Tampilan
-
-- **Makro:** nyalakan, cari, duplikat, ekspor, atau hapus.
-- **Editor:** susun langkah dengan geser atau tombol panah, urungkan dengan `Ctrl + Z`, simpan dengan `Ctrl + S`, dan coba sebelum disimpan.
-- **Impor:** periksa setiap makro dari luar sebelum disimpan. Langkah berisiko berwarna merah, dan semuanya masuk dalam keadaan mati.
-- **Riwayat:** 500 catatan terakhir, lengkap dengan sebabnya kalau gagal atau dilewati.
-- **Variabel:** catatan kecil yang dipakai bersama oleh semua makro.
-- **Pengaturan:** jalan saat Windows menyala, jeda saat layar penuh, cadangan makro, bahasa Indonesia atau Inggris, dan mode gelap.
-
-`Ctrl + Alt + Esc` menghentikan makro yang sedang berjalan, dari aplikasi mana pun.
-
-## Format makro
-
-Makro disimpan di `%APPDATA%\io.github.yunniepin.gulapilot\macros.json`, dengan struktur yang sama seperti GulaMacro. File dibaca saat GulaPilot dimulai, jadi keluar dulu sebelum mengubahnya. File yang rusak disimpan sebagai `macros.json.corrupt`.
-
-File ekspor berbentuk `{"format": 1, "macros": [...]}` dan bisa dibaca oleh GulaMacro maupun GulaPilot. Langkah yang tidak ada di perangkat itu tetap disimpan, tetapi tidak bisa dijalankan.
-
-### Sama dengan GulaMacro
-
-| Bagian | Jenis |
-|---|---|
-| Pemicu | `time`, `boot`, `battery_level`, `charging` |
-| Syarat | `day_of_week`, `time_range`, `battery_level`, `charging_state`, `variable` |
-| Aksi | `notify`, `delay`, `set_variable`, `increment_variable`, `http_request`, `if` |
-
-### Khusus komputer
-
-| Bagian | Jenis | Isi |
+| When | Only if | Do |
 |---|---|---|
-| Pemicu | `hotkey` | `keys` |
+| A shortcut is pressed | It is a certain day or time | Open, close and arrange apps |
+| A file lands in a folder | An app is in use | Move, copy, rename or recycle files |
+| An app opens or closes | The battery is low or high | Type text, press keys, set the clipboard |
+| Windows starts, or the clock reaches a time | The charger is plugged in or not | Change the volume, lock or sleep |
+| The battery, charger or a USB drive changes | A variable has a certain value | Notify, send HTTP requests, run commands |
+
+## A look inside
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/list-light.webp">
+  <img src="docs/list-dark.webp" width="100%" alt="The list of macros, each drawn as a route from its trigger to its actions, with a switch and a run button">
+</picture>
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/editor-light.webp">
+  <img src="docs/editor-dark.webp" width="100%" alt="The editor with the steps of Work mode on the left and the settings of the selected step on the right">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/import-light.webp">
+  <img src="docs/import-dark.webp" width="100%" alt="An imported macro under review, with a command shown in red and a box to tick before saving">
+</picture></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Build</b> a macro step by step, and try it before you save</sub></td>
+<td align="center"><sub><b>Check</b> macros from others, with risky steps in red</sub></td>
+</tr>
+</table>
+
+- **History** keeps the last 500 entries, with the reason when a macro failed or was skipped.
+- **Variables** are small notes that all macros share.
+- **Settings** cover starting with Windows, pausing in full screen, backups and dark mode. GulaPilot speaks English, and Indonesian if you choose it there.
+
+`Ctrl + Alt + Esc` stops the running macros from any app.
+
+## Install
+
+1. Download `GulaPilot_…_x64-setup.exe` from the [releases](https://github.com/Yunnie-pin/GulaPilot/releases).
+2. Open it. The installer is not signed, so Windows may show a warning: choose **More info**, then **Run anyway**.
+3. To update, install the new version over the old one. Your macros and settings stay.
+
+Requires 64-bit Windows 10 or 11. Uninstalling keeps your macros, unless you tick the box to delete them.
+
+## Works with GulaMacro
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/exchange-light.svg">
+  <img src="docs/exchange-dark.svg" width="100%" alt="Macros move between GulaMacro on Android and GulaPilot on Windows as a JSON file, and arrive turned off">
+</picture>
+
+Both apps read the same exported file. Steps that the device does not have are kept, but cannot run there.
+
+## Built to be careful
+
+- **Files are never overwritten.** A file whose name is taken gets a number: `report (2).pdf`.
+- **Downloads are moved only once they are complete.**
+- **No guessing.** A condition that cannot be checked counts as not met.
+- **Commands stay as you wrote them.** A file name or variable that contains characters such as `&` or `"` is refused inside a command, so it cannot add another one.
+- **HTTP requests are repeated only when the server certainly has not handled them**, and the history leaves out their address.
+- **Runaway macros are held back** after 100 runs in a minute.
+- **Only the shortcuts you set are listened to.**
+
+[SECURITY.md](SECURITY.md) lists what GulaPilot does and does not protect against.
+
+## Macro format
+
+Macros are stored in `%APPDATA%\io.github.yunniepin.gulapilot\macros.json`, in the same structure as GulaMacro. The file is read when GulaPilot starts, so quit the app before you edit it. A damaged file is kept as `macros.json.corrupt`.
+
+Exported files look like `{"format": 1, "macros": [...]}`.
+
+<details>
+<summary><b>Types shared with GulaMacro</b></summary>
+
+| Part | Types |
+|---|---|
+| Triggers | `time`, `boot`, `battery_level`, `charging` |
+| Conditions | `day_of_week`, `time_range`, `battery_level`, `charging_state`, `variable` |
+| Actions | `notify`, `delay`, `set_variable`, `increment_variable`, `http_request`, `if` |
+
+</details>
+
+<details>
+<summary><b>Types only on the computer</b></summary>
+
+| Part | Type | Fields |
+|---|---|---|
+| Triggers | `hotkey` | `keys` |
 | | `file_added` | `folder`, `pattern` |
 | | `program` | `program`, `state` (`opened`, `closed`) |
 | | `drive` | `state` (`connected`, `disconnected`) |
-| Syarat | `program_active` | `program` |
-| Aksi | `open` | `target` |
+| Conditions | `program_active` | `program` |
+| Actions | `open` | `target` |
 | | `close_program` | `program` |
 | | `arrange_windows` | `left`, `right`, `percent`, `layout` (`columns`, `rows`, `full`) |
 | | `move_file`, `copy_file` | `file`, `to` |
@@ -68,36 +141,28 @@ File ekspor berbentuk `{"format": 1, "macros": [...]}` dan bisa dibaca oleh Gula
 | | `lock_screen`, `sleep` | |
 | | `run_command` | `command` |
 
-Teks dalam kurung kurawal diganti dengan isinya: `{downloads}`, `{documents}`, `{browser}`, `{trigger.path}`, `{trigger.name}`, `{trigger.percent}`, dan nama variabel. Di alamat pakai `{url:nama}`, dan di dalam JSON pakai `{json:nama}`.
+</details>
 
-## Yang dijaga
+Names in braces are replaced with their value: `{downloads}`, `{documents}`, `{browser}`, `{trigger.path}`, `{trigger.name}`, `{trigger.percent}` and your variables. Write `{url:name}` in an address and `{json:name}` inside JSON.
 
-- File bernama sama tidak ditimpa, tetapi diberi nomor: `laporan (2).pdf`.
-- Unduhan baru dipindah setelah selesai ditulis.
-- Syarat yang tidak bisa diperiksa dianggap tidak terpenuhi, jadi makro tidak berjalan karena tebakan.
-- Nama file atau isi variabel yang memuat tanda seperti `&` atau `"` ditolak di dalam perintah, supaya tidak bisa menambah perintah lain.
-- Permintaan HTTP hanya diulang kalau server pasti belum memprosesnya, dan catatannya tidak memuat alamat.
-- Makro yang berjalan lebih dari 100 kali dalam satu menit ditahan.
-- Berjalan tanpa hak admin dan hanya mendengar pintasan yang didaftarkan.
+## Development
 
-## Pengembangan
-
-Butuh [Rust](https://rustup.rs), Node.js, dan Visual Studio C++ Build Tools dengan Windows 11 SDK.
+Requires [Rust](https://rustup.rs), Node.js 24, and the Visual Studio C++ Build Tools with the Windows 11 SDK.
 
 ```powershell
 npm install
 npm run tauri dev
 ```
 
-| Perintah | Kegunaan |
-|---|---|
-| `npm run tauri build` | Membuat program di `src-tauri/target/release` dan installernya di `bundle/nsis` |
-| `npm test` | Menjalankan tes tampilan |
-| `cargo test` di `src-tauri` | Menjalankan tes mesin |
-| `cargo clippy --all-targets -- -D warnings` di `src-tauri` | Memeriksa kode |
+| Command | Where | Description |
+|---|---|---|
+| `npm run tauri build` | root | Build the app into `src-tauri/target/release`, and its installer into `bundle/nsis` there |
+| `npm test` | root | Test the interface |
+| `cargo test` | `src-tauri` | Test the engine |
+| `cargo clippy --all-targets -- -D warnings` | `src-tauri` | Check the code |
 
-Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mengirim perubahan, dan [docs/RELEASING.md](docs/RELEASING.md) untuk membuat rilis.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change, and [docs/RELEASING.md](docs/RELEASING.md) to make a release.
 
-## Lisensi
+## License
 
 [GPLv3](LICENSE)

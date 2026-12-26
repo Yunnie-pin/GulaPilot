@@ -44,7 +44,7 @@ fn accepts_a_file_saved_by_notepad() {
 
 #[test]
 fn explains_a_file_it_cannot_read() {
-    assert!(read(b"bukan json").unwrap_err().contains("bukan cadangan"));
-    assert!(read(br#"{"format":2,"macros":[]}"#).unwrap_err().contains("lebih baru"));
-    assert!(read(br#"{"format":1,"macros":[]}"#).unwrap_err().contains("kosong"));
+    assert!(read(b"not json").unwrap_err().contains("not an export"));
+    assert!(read(br#"{"format":2,"macros":[]}"#).unwrap_err().contains("newer version"));
+    assert!(read(br#"{"format":1,"macros":[]}"#).unwrap_err().contains("empty"));
 }

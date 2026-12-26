@@ -8,7 +8,7 @@ import { App } from "./App"
 import "./app.css"
 
 const root = document.getElementById("root")
-if (!root) throw new Error("Elemen #root tidak ditemukan")
+if (!root) throw new Error("The #root element is missing")
 
 createRoot(root).render(
   <StrictMode>

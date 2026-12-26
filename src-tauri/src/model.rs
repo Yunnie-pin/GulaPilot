@@ -97,14 +97,14 @@ pub fn examples() -> Vec<Macro> {
     let off = |example: Macro| Macro { enabled: false, ..example };
     vec![
         off(Macro::new(
-            "rapikan-unduhan",
+            "tidy-downloads",
             &say!("Rapikan unduhan", "Tidy downloads"),
             vec![Step::new("file_added", &[("folder", "{downloads}"), ("pattern", "*.pdf")])],
             vec![],
             vec![Action::new("move_file", &[("file", "{trigger.path}"), ("to", "{documents}")])],
         )),
         off(Macro::new(
-            "mode-kerja",
+            "work-mode",
             &say!("Mode kerja", "Work mode"),
             vec![Step::new("hotkey", &[("keys", "Ctrl+Alt+K")])],
             vec![Step::new("day_of_week", &[("days", "MON,TUE,WED,THU,FRI")])],
@@ -115,7 +115,7 @@ pub fn examples() -> Vec<Macro> {
             ],
         )),
         off(Macro::new(
-            "hemat-baterai",
+            "save-battery",
             &say!("Hemat baterai", "Save battery"),
             vec![Step::new("battery_level", &[("op", "below"), ("percent", "20")])],
             vec![],

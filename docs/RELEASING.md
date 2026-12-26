@@ -1,39 +1,39 @@
-# Merilis GulaPilot
+# Releasing GulaPilot
 
-Rilis dibuat oleh [`release.yml`](../.github/workflows/release.yml) saat tag `vX.Y.Z` dikirim. Hasilnya berupa **draf**, jadi belum terlihat siapa pun sampai Anda menerbitkannya.
+[`release.yml`](../.github/workflows/release.yml) prepares a release when a `vX.Y.Z` tag is pushed. The result is a **draft**, so nobody else sees it until you publish it.
 
-## Langkah
+## Steps
 
-1. Ubah `version` di `src-tauri/Cargo.toml`. Hanya di situ nomor versinya ditulis.
-2. Perbarui lockfile dengan `cargo check` di `src-tauri`, lalu commit dan push ke `main`.
-3. Tunggu CI hijau, lalu kirim tagnya:
+1. Change `version` in `src-tauri/Cargo.toml`. It is the only place that holds the version.
+2. Run `cargo check` in `src-tauri` to update the lockfile, then commit and push to `main`.
+3. Wait until CI is green, then push the tag:
 
    ```powershell
    git tag v0.1.0
    git push origin v0.1.0
    ```
 
-4. Buka draf di halaman Releases, unduh installernya, lalu coba di komputer sungguhan.
-5. Rapikan catatan rilisnya, lalu klik **Publish release**.
+4. Open the draft on the Releases page, download the installer and try it on a real computer.
+5. Tidy the release notes, then click **Publish release**.
 
-Tag yang tidak sama dengan versi di `Cargo.toml` ditolak. Installer di draf adalah file yang sama dengan yang sudah dipasang, dinaikkan versinya, dan dicopot oleh CI.
+A tag that differs from the version in `Cargo.toml` is rejected. The installer in the draft is the very file that CI has installed, upgraded and uninstalled.
 
-## Diperiksa dengan tangan
+## Check by hand
 
-CI tidak bisa menguji semuanya. Sebelum menerbitkan, coba:
+CI cannot test everything. Before publishing, try these:
 
-- [ ] Pasang di atas versi sebelumnya. Makro dan "Jalan saat Windows menyala" harus tetap ada.
-- [ ] Nyalakan ulang komputer. GulaPilot harus menunggu di tray.
-- [ ] Jalankan makro yang mengetik, memakai pintasan, dan menata jendela.
-- [ ] Impor file dari GulaMacro, lalu impor file ekspor GulaPilot di GulaMacro.
-- [ ] Kunci layar, tidurkan komputer, dan colok flashdisk.
-- [ ] Di laptop: pemicu baterai dan pengisi daya.
+- [ ] Install over the previous version. The macros and "Start with Windows" must stay as they were.
+- [ ] Restart the computer. GulaPilot must be waiting in the tray.
+- [ ] Run a macro that types, presses shortcuts and arranges windows.
+- [ ] Import a file from GulaMacro, then import a GulaPilot export in GulaMacro.
+- [ ] Lock the screen, put the computer to sleep, and plug in a USB drive.
+- [ ] On a laptop: the battery and charger triggers.
 
-## Tanda tangan
+## Signing
 
-Installernya belum ditandatangani, jadi Windows SmartScreen menampilkan peringatan sampai cukup banyak orang memakainya. Menghilangkannya butuh sertifikat penandatanganan kode. [SignPath Foundation](https://signpath.org) memberikannya gratis untuk proyek open source yang memenuhi syarat.
+The installer is not signed, so Windows SmartScreen shows a warning until enough people have used it. Removing the warning takes a code signing certificate. [SignPath Foundation](https://signpath.org) offers them for free to open source projects that qualify.
 
-Tanpa sertifikat, pengguna tetap bisa memeriksa asal file:
+Without one, users can still check where a file came from:
 
 ```powershell
 gh attestation verify GulaPilot_0.1.0_x64-setup.exe --repo Yunnie-pin/GulaPilot

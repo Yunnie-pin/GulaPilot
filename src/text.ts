@@ -821,6 +821,6 @@ const compare = (op = "", text: Text) => (text.options[op as keyof Text["options
 
 export const TEXTS: Record<Language, Text> = { id, en }
 
-export const TextContext = createContext<Text>(id)
+export const TextContext = createContext<Text>(en)
 
 export const useText = () => useContext(TextContext)

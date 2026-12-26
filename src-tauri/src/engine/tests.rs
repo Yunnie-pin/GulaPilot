@@ -23,14 +23,14 @@ impl World for Recorder {
     }
 
     fn values(&self) -> Params {
-        Params::from([("nama".into(), "Gula".into())])
+        Params::from([("name".into(), "Gula".into())])
     }
 
     fn holds(&self, condition: &Step) -> Result<bool, String> {
         match condition.kind.as_str() {
-            "ya" => Ok(true),
-            "tidak" => Ok(false),
-            _ => Err("tidak dikenal".into()),
+            "yes" => Ok(true),
+            "no" => Ok(false),
+            _ => Err("unknown".into()),
         }
     }
 
@@ -90,7 +90,7 @@ fn finish(results: &Results) -> Progress {
 
 #[test]
 fn runs_the_actions_in_order_with_their_values() {
-    let (engine, done, results) = engine(vec![sample(vec![note("{nama}"), note("{trigger.path}")])]);
+    let (engine, done, results) = engine(vec![sample(vec![note("{name}"), note("{trigger.path}")])]);
     engine.fire(&key(), Params::from([("path".into(), "a.pdf".into())]));
     assert_eq!(next(&results), Progress::Running);
     assert_eq!(next(&results), Progress::Completed);
@@ -108,8 +108,9 @@ fn ignores_other_triggers_and_macros_that_are_off() {
 
 #[test]
 fn skips_when_a_condition_does_not_hold_or_cannot_be_checked() {
-    for kind in ["tidak", "aneh"] {
-        let sample = Macro { constraints: vec![Step::new("ya", &[]), Step::new(kind, &[])], ..sample(vec![note("a")]) };
+    for kind in ["no", "odd"] {
+        let sample =
+            Macro { constraints: vec![Step::new("yes", &[]), Step::new(kind, &[])], ..sample(vec![note("a")]) };
         let (engine, done, results) = engine(vec![sample]);
         engine.fire(&key(), Params::new());
         assert_eq!(next(&results), Progress::Skipped { condition: kind.into() });
@@ -119,17 +120,17 @@ fn skips_when_a_condition_does_not_hold_or_cannot_be_checked() {
 
 #[test]
 fn follows_the_right_branch() {
-    let branch = |kind| Action::when(Step::new(kind, &[]), vec![note("maka")], vec![note("kalau tidak")]);
-    let (engine, done, results) = engine(vec![sample(vec![branch("ya"), branch("tidak"), note("akhir")])]);
+    let branch = |kind| Action::when(Step::new(kind, &[]), vec![note("then")], vec![note("else")]);
+    let (engine, done, results) = engine(vec![sample(vec![branch("yes"), branch("no"), note("end")])]);
     engine.fire(&key(), Params::new());
     assert_eq!(finish(&results), Progress::Completed);
-    assert_eq!(*done.lock().unwrap(), ["maka", "kalau tidak", "akhir"]);
+    assert_eq!(*done.lock().unwrap(), ["then", "else", "end"]);
 }
 
 #[test]
 fn a_branch_that_cannot_be_checked_fails() {
     let (engine, done, results) =
-        engine(vec![sample(vec![Action::when(Step::new("aneh", &[]), vec![note("a")], vec![note("b")])])]);
+        engine(vec![sample(vec![Action::when(Step::new("odd", &[]), vec![note("a")], vec![note("b")])])]);
     engine.fire(&key(), Params::new());
     assert!(matches!(finish(&results), Progress::Failed { action, .. } if action == "if"));
     assert!(done.lock().unwrap().is_empty());
@@ -193,7 +194,7 @@ fn a_macro_that_keeps_starting_is_held_back() {
 
 #[test]
 fn a_test_run_ignores_the_switch_and_the_conditions() {
-    let sample = Macro { enabled: false, constraints: vec![Step::new("tidak", &[])], ..sample(vec![note("a")]) };
+    let sample = Macro { enabled: false, constraints: vec![Step::new("no", &[])], ..sample(vec![note("a")]) };
     let (engine, _, results) = engine(vec![]);
     engine.run_now(sample.clone());
     assert_eq!(finish(&results), Progress::Completed);

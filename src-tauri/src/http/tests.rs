@@ -33,12 +33,12 @@ fn params(pairs: &[(&str, &str)]) -> Params {
 
 #[test]
 fn posts_json_with_headers_and_reads_the_answer() {
-    let (url, requests) = serve(&["HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n halo "]);
-    let sent = params(&[("method", "POST"), ("url", &url), ("body", "{\"a\":1}"), ("headers", "X-Kunci: rahasia\n")]);
-    assert_eq!(send(&sent, &NO_PAUSE, &Stop::default()).unwrap(), "halo");
+    let (url, requests) = serve(&["HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n hello "]);
+    let sent = params(&[("method", "POST"), ("url", &url), ("body", "{\"a\":1}"), ("headers", "X-Key: secret\n")]);
+    assert_eq!(send(&sent, &NO_PAUSE, &Stop::default()).unwrap(), "hello");
     let request = requests.join().unwrap()[0].to_lowercase();
     assert!(request.starts_with("post /a http/1.1"), "{request}");
-    assert!(request.contains("x-kunci: rahasia") && request.contains("application/json"));
+    assert!(request.contains("x-key: secret") && request.contains("application/json"));
     assert!(request.ends_with("{\"a\":1}"));
 }
 
@@ -58,9 +58,9 @@ fn tries_again_only_when_it_was_turned_away() {
 
 #[test]
 fn never_repeats_a_secret_address_in_its_errors() {
-    for url in ["http://127.0.0.1:9/kunci-rahasia", "ftp://kunci-rahasia", "http://kunci rahasia"] {
+    for url in ["http://127.0.0.1:9/key-secret", "ftp://key-secret", "http://key secret"] {
         let error = send(&params(&[("method", "GET"), ("url", url)]), &[], &Stop::default()).unwrap_err();
-        assert!(!error.contains("rahasia"), "{error}");
+        assert!(!error.contains("secret"), "{error}");
     }
 }
 

@@ -21,7 +21,7 @@ pub fn open(target: &str) -> Result<(), String> {
     };
 
     let result = with_com(|| unsafe { ShellExecuteExW(&mut info) });
-    result.map_err(|error| say!("{} tidak bisa dibuka: {}", "{} cannot be opened: {}", target, error.message()))
+    result.map_err(|error| say!("{} no bisa dibuka: {}", "{} cannot be opened: {}", target, error.message()))
 }
 
 /// Many parts of Windows only work on a thread that has started COM.
@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     fn reports_a_missing_target() {
-        let error = open("gulapilot-tidak-ada.exe").unwrap_err();
-        assert!(error.contains("gulapilot-tidak-ada.exe"), "{error}");
+        let error = open("gulapilot-missing.exe").unwrap_err();
+        assert!(error.contains("gulapilot-missing.exe"), "{error}");
     }
 }

@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Masalah keamanan
+  - name: Security problem
     url: https://github.com/Yunnie-pin/GulaPilot/security/advisories/new
-    about: Laporkan celah keamanan secara pribadi
+    about: Report a vulnerability in private

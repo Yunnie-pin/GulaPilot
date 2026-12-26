@@ -5,7 +5,7 @@ use tempfile::tempdir;
 #[test]
 fn starts_with_the_defaults_and_keeps_changes() {
     let dir = tempdir().unwrap();
-    let path = dir.path().join("baru/data.json");
+    let path = dir.path().join("new/data.json");
     let stored = Stored::open(path.clone(), || vec![1]).unwrap();
     stored.update(|numbers| numbers.push(2)).unwrap();
     assert_eq!(Stored::open(path, Vec::<i32>::new).unwrap().get(), [1, 2]);

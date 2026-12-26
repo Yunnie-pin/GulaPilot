@@ -1,12 +1,12 @@
-# Berkontribusi
+# Contributing
 
-Laporan bug, ide, dan pull request diterima dengan senang hati. Untuk perubahan besar, buka issue dulu supaya arahnya disepakati sebelum dikerjakan.
+Bug reports, ideas and pull requests are welcome. For a large change, open an issue first, so that we agree on the direction before you spend time on it.
 
-Laporkan masalah keamanan [secara pribadi](SECURITY.md), bukan lewat issue.
+Report security problems [in private](SECURITY.md), not in an issue.
 
-## Membuat perubahan
+## Making a change
 
-Siapkan proyeknya seperti di [README](README.md#pengembangan), lalu periksa:
+Set up the project as described in the [README](README.md#development), then check your work:
 
 ```powershell
 npm test
@@ -17,16 +17,16 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-- Tambahkan tes untuk perilaku yang ditambah atau diperbaiki.
-- Teks tampilan ada di `src/text.ts`, dan teks dari mesin memakai `say!`. Tulis dalam bahasa Indonesia dan Inggris.
-- Kalau maknanya sama dengan GulaMacro, pakai nama jenis dan isian yang sama supaya makro tetap bisa dipindah.
-- Aksi yang bisa merugikan orang harus ditandai di `src/logic/review.ts`.
-- Hindari dependensi baru kecuali menghemat banyak kode.
+- Add a test for behavior you add or fix.
+- Texts of the interface are in `src/text.ts`, and the engine uses `say!`. Write them in both English and Indonesian.
+- When something means the same as in GulaMacro, use the same type and field names, so that macros can still move between the two.
+- Mark actions that could harm someone in `src/logic/review.ts`.
+- Avoid new dependencies unless they save a lot of code.
 
-`cargo test` memindahkan satu file sementara ke Recycle Bin, lalu menghapusnya lagi.
+`cargo test` moves one temporary file to the Recycle Bin, then deletes it from there.
 
-## Menguji installer
+## Testing the installer
 
-`scripts/check-installer.ps1` memasang, menaikkan versi, lalu mencopot GulaPilot. Skrip ini menolak berjalan kalau GulaPilot sudah terpasang atau punya data di akun itu.
+`scripts/check-installer.ps1` installs, upgrades and uninstalls GulaPilot. It refuses to run when GulaPilot is already installed or has data in that account.
 
-Dengan berkontribusi, Anda setuju karya Anda dirilis dengan lisensi [GPLv3](LICENSE).
+By contributing, you agree that your work is released under the [GPLv3](LICENSE).

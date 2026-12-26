@@ -1,18 +1,18 @@
-# Keamanan
+# Security
 
-Laporkan celah keamanan lewat [formulir pribadi GitHub](https://github.com/Yunnie-pin/GulaPilot/security/advisories/new), bukan lewat issue. Sertakan cara mengulanginya dan apa yang bisa dilakukan penyerang.
+Report vulnerabilities through [GitHub's private form](https://github.com/Yunnie-pin/GulaPilot/security/advisories/new), not in an issue. Describe how to reproduce the problem and what an attacker could do with it.
 
-Hanya rilis terbaru yang mendapat perbaikan.
+Only the latest release gets fixes.
 
-## Yang dijaga GulaPilot
+## What GulaPilot protects
 
-- Makro dari luar masuk dalam keadaan mati, dan langkah berisikonya harus dibaca dulu sebelum disimpan.
-- Nama file dan isi variabel tidak bisa menambah perintah lain ke aksi Jalankan perintah.
-- Riwayat dan pesan gagal dari aksi HTTP tidak memuat alamat, header, atau isi kiriman.
-- GulaPilot berjalan tanpa hak admin dan tidak mengirim data apa pun selain lewat makro yang Anda buat.
+- Imported macros arrive turned off, and their risky steps must be read before they are saved.
+- File names and variables cannot add another command to the Run a command action.
+- The history and error messages of HTTP requests leave out the address, headers and body.
+- GulaPilot runs without admin rights and sends no data except through the macros you make.
 
-## Yang tidak dijaga
+## What it does not protect
 
-- **Makro yang Anda nyalakan sendiri.** Makro bisa melakukan apa pun yang bisa dilakukan akun Windows Anda.
-- **Kata sandi di dalam makro.** Alamat, header, dan variabel disimpan sebagai teks biasa di `%APPDATA%`, dan ikut di file ekspor.
-- **Program lain di akun yang sama.** Program itu bisa membaca dan mengubah file makro.
+- **Macros you turn on yourself.** A macro can do anything your Windows account can do.
+- **Passwords inside macros.** Addresses, headers and variables are stored as plain text in `%APPDATA%`. Addresses and headers in a macro are also part of its export.
+- **Other programs in the same account.** They can read and change the macro files.

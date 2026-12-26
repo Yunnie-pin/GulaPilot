@@ -9,7 +9,7 @@ fn reads_the_keys_the_window_records() {
     assert_eq!(key_code("F12").unwrap().0, 0x7b);
     assert_eq!(key_code("Numpad3").unwrap().0, 0x63);
     assert!(parse("Ctrl+").is_err());
-    assert!(parse("Ctrl+Entah").unwrap_err().contains("Entah"));
+    assert!(parse("Ctrl+Nothing").unwrap_err().contains("Nothing"));
 }
 
 #[test]

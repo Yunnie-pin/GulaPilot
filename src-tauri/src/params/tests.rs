@@ -32,23 +32,25 @@ fn missing_days_mean_every_day() {
 
 #[test]
 fn accepts_only_safe_variable_names() {
-    assert!(params(&[("name", "jumlah_1")]).variable("name").is_ok());
-    assert!(params(&[("name", "1jumlah")]).variable("name").is_err());
+    assert!(params(&[("name", "total_1")]).variable("name").is_ok());
+    assert!(params(&[("name", "1total")]).variable("name").is_err());
     assert!(params(&[("name", "trigger.path")]).variable("name").is_err());
 }
 
 #[test]
 fn substitutes_known_names_only() {
-    let values = params(&[("nama", "Gula {x}"), ("trigger.path", "C:\\a.pdf")]);
-    let done = substitute(&params(&[("text", "{ nama } {trigger.path} {lain} {{nama} {")]), &values);
-    assert_eq!(done["text"], "Gula {x} C:\\a.pdf {lain} {Gula {x} {");
+    let values = params(&[("name", "Gula {x}"), ("trigger.path", "C:\\a.pdf")]);
+    let done = substitute(&params(&[("text", "{ name } {trigger.path} {other} {{name} {")]), &values);
+    assert_eq!(done["text"], "Gula {x} C:\\a.pdf {other} {Gula {x} {");
 }
 
 #[test]
 fn inserts_values_safely_into_addresses_and_json() {
-    let values = params(&[("isi", "a b&\"c\"\n")]);
-    let filled =
-        substitute(&params(&[("url", "https://x.id/?q={url:isi}"), ("body", "{\"t\":\"{json:isi}\"}")]), &values);
+    let values = params(&[("content", "a b&\"c\"\n")]);
+    let filled = substitute(
+        &params(&[("url", "https://x.id/?q={url:content}"), ("body", "{\"t\":\"{json:content}\"}")]),
+        &values,
+    );
     assert_eq!(filled["url"], "https://x.id/?q=a%20b%26%22c%22%0A");
     assert_eq!(filled["body"], r#"{"t":"a b&\"c\"\n"}"#);
 }
@@ -56,8 +58,8 @@ fn inserts_values_safely_into_addresses_and_json() {
 #[test]
 fn keeps_a_value_from_adding_to_a_command() {
     let command = params(&[("command", "type \"{trigger.name}\"")]);
-    let named = |name: &str| substitute_command(&command, &params(&[("trigger.name", name), ("lain", "a & b")]));
-    assert_eq!(named("laporan (2).pdf").unwrap()["command"], "type \"laporan (2).pdf\"");
+    let named = |name: &str| substitute_command(&command, &params(&[("trigger.name", name), ("other", "a & b")]));
+    assert_eq!(named("report (2).pdf").unwrap()["command"], "type \"report (2).pdf\"");
     for name in ["a & del b", "a\" & del b", "%PATH%", "a|b", "a^b", "a\nb", "a!b", "a>b"] {
         assert!(named(name).unwrap_err().contains("trigger.name"), "{name}");
     }

@@ -4,7 +4,7 @@ use crate::{model::Step, params::Params};
 const MONDAY_NIGHT: Facts = Facts { weekday: 0, minutes: 23 * 60, battery: Some(30), charging: false, front: None };
 
 fn check(kind: &str, pairs: &[(&str, &str)], facts: &Facts) -> Result<bool, String> {
-    let variables = Params::from([("jumlah".into(), "10".into()), ("mode".into(), "kerja".into())]);
+    let variables = Params::from([("total".into(), "10".into()), ("mode".into(), "work".into())]);
     holds(&Step::new(kind, pairs), facts, &variables)
 }
 
@@ -36,10 +36,10 @@ fn a_computer_without_a_battery_cannot_answer() {
 
 #[test]
 fn compares_variables_as_numbers_or_text() {
-    assert_eq!(check("variable", &[("name", "jumlah"), ("op", "greater"), ("value", "9")], &MONDAY_NIGHT), Ok(true));
-    assert_eq!(check("variable", &[("name", "jumlah"), ("op", "equals"), ("value", "10.0")], &MONDAY_NIGHT), Ok(true));
+    assert_eq!(check("variable", &[("name", "total"), ("op", "greater"), ("value", "9")], &MONDAY_NIGHT), Ok(true));
+    assert_eq!(check("variable", &[("name", "total"), ("op", "equals"), ("value", "10.0")], &MONDAY_NIGHT), Ok(true));
     assert_eq!(
-        check("variable", &[("name", "mode"), ("op", "not_equals"), ("value", "kerja")], &MONDAY_NIGHT),
+        check("variable", &[("name", "mode"), ("op", "not_equals"), ("value", "work")], &MONDAY_NIGHT),
         Ok(false)
     );
     assert_eq!(check("variable", &[("name", "belum_ada"), ("op", "less"), ("value", "1")], &MONDAY_NIGHT), Ok(true));

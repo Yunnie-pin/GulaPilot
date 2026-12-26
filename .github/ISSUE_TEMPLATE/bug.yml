@@ -1,40 +1,40 @@
-name: Laporan bug
-description: Ada yang tidak berjalan semestinya
+name: Bug report
+description: Something does not work as it should
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Hapus dulu kata sandi, token, dan alamat pribadi dari teks, tangkapan layar, dan file ekspor.
+      value: Remove passwords, tokens and private addresses from texts, screenshots and exported files first.
   - type: textarea
     id: problem
     attributes:
-      label: Apa yang terjadi, dan apa yang Anda harapkan?
+      label: What happened, and what did you expect?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Cara mengulanginya
-      description: Untuk makro, sebutkan pemicu, syarat, dan aksinya, atau tempel isi file ekspornya.
+      label: Steps to reproduce
+      description: For a macro, list its triggers, conditions and actions, or paste its exported file.
     validations:
       required: true
   - type: textarea
     id: history
     attributes:
-      label: Catatan di Riwayat
-      description: Hasil dan sebabnya, kalau makronya sempat berjalan.
+      label: Entry in the history
+      description: The result and the reason, if the macro ran.
   - type: input
     id: version
     attributes:
-      label: Versi GulaPilot
-      description: Ada di Pengaturan Windows, bagian Aplikasi terinstal.
+      label: GulaPilot version
+      description: Shown in Windows Settings, under Installed apps.
       placeholder: 0.1.0
     validations:
       required: true
   - type: input
     id: windows
     attributes:
-      label: Versi Windows
+      label: Windows version
       placeholder: Windows 11 25H2
     validations:
       required: true

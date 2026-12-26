@@ -45,13 +45,13 @@ fn listener(trigger: &Step, value: &str) -> (Arc<Engine<Names>>, Receiver<String
 #[test]
 fn hears_a_finished_download_once() {
     let dir = tempdir().unwrap();
-    fs::write(dir.path().join("lama.pdf"), "sudah ada").unwrap();
+    fs::write(dir.path().join("old.pdf"), "already here").unwrap();
     let trigger = Step::new("file_added", &[("folder", dir.path().to_str().unwrap()), ("pattern", "*.pdf")]);
     let (engine, names) = listener(&trigger, "{trigger.name}");
     let _watcher = watch(&engine, &trigger, &trigger.params).unwrap();
 
     let partial = dir.path().join("a.pdf.crdownload");
-    fs::write(&partial, "isi").unwrap();
+    fs::write(&partial, "content").unwrap();
     fs::rename(&partial, dir.path().join("a.pdf")).unwrap();
     assert_eq!(names.recv_timeout(Duration::from_secs(3)).unwrap(), "a.pdf");
 
@@ -66,9 +66,9 @@ fn hears_a_finished_download_once() {
 
 #[test]
 fn explains_a_missing_folder() {
-    let trigger = Step::new("file_added", &[("folder", "C:\\gulapilot-tidak-ada")]);
+    let trigger = Step::new("file_added", &[("folder", "C:\\gulapilot-missing")]);
     let (engine, _names) = listener(&trigger, "{trigger.name}");
-    assert!(watch(&engine, &trigger, &trigger.params).unwrap_err().contains("gulapilot-tidak-ada"));
+    assert!(watch(&engine, &trigger, &trigger.params).unwrap_err().contains("gulapilot-missing"));
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn a_file_we_renamed_is_not_a_new_file() {
     let trigger = Step::new("file_added", &[("folder", dir.path().to_str().unwrap()), ("pattern", "*.pdf")]);
     let (engine, names) = listener(&trigger, "{trigger.name}");
     let _watcher = watch(&engine, &trigger, &trigger.params).unwrap();
-    fs::write(dir.path().join("a.pdf"), "isi").unwrap();
+    fs::write(dir.path().join("a.pdf"), "content").unwrap();
     assert_eq!(names.recv_timeout(Duration::from_secs(3)).unwrap(), "a.pdf");
     files::rename(&dir.path().join("a.pdf"), "arsip-a").unwrap();
     assert!(names.recv_timeout(Duration::from_millis(900)).is_err());
