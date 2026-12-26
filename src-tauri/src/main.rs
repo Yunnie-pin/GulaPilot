@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod battery;
 mod clock;
 mod command;
@@ -17,6 +18,7 @@ mod layout;
 mod model;
 mod open;
 mod params;
+mod secret;
 mod settings;
 mod store;
 mod system;

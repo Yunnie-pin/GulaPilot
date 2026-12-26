@@ -2,13 +2,14 @@
 
 use crate::{
     Pilot, Results, TRAY,
+    ai::{Connection, Provider},
     engine::Progress,
     history::Entry,
     lang, layout, listen, lock,
     model::{self, Macro},
     open,
     params::{Params, Read},
-    say,
+    say, secret,
     settings::{self, Settings},
     transfer, tray_menu, triggers,
 };
@@ -16,9 +17,9 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
-use tauri::{AppHandle, Emitter, Manager, State, Wry, ipc::Invoke};
+use tauri::{AppHandle, Emitter, Manager, State, Wry, async_runtime::spawn_blocking, ipc::Invoke};
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 const STARTUP_NAME: &str = "GulaPilot";
@@ -42,6 +43,15 @@ enum Chat {
     OpenAi,
     Claude,
     Gemini,
+}
+
+/// Everything about the connection but its key, which never goes back to the window.
+#[derive(Serialize)]
+struct ConnectionView {
+    provider: Provider,
+    address: String,
+    model: String,
+    has_key: bool,
 }
 
 #[derive(Serialize)]
@@ -76,6 +86,11 @@ pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         read_export,
         write_export,
         open_chat,
+        ai_connection,
+        connect_ai,
+        disconnect_ai,
+        ai_models,
+        ask_ai,
     ]
 }
 
@@ -257,4 +272,61 @@ fn open_chat(chat: Chat) -> Result<(), String> {
         Chat::Claude => "https://claude.ai/new",
         Chat::Gemini => "https://gemini.google.com/app",
     })
+}
+
+fn connection_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|folder| folder.join("ai.dat")).map_err(|error| error.to_string())
+}
+
+fn saved_connection(app: &AppHandle) -> Option<Connection> {
+    serde_json::from_slice(&secret::load(&connection_file(app).ok()?)?).ok()
+}
+
+#[tauri::command]
+fn ai_connection(app: AppHandle) -> Option<ConnectionView> {
+    saved_connection(&app).map(|Connection { provider, address, model, key }| ConnectionView {
+        provider,
+        address,
+        model,
+        has_key: !key.is_empty(),
+    })
+}
+
+#[tauri::command]
+fn connect_ai(app: AppHandle, draft: Connection) -> Result<(), String> {
+    let connection = draft.complete(saved_connection(&app))?;
+    let content = serde_json::to_vec(&connection).map_err(|error| error.to_string())?;
+    secret::save(&connection_file(&app)?, &content).map_err(|reason| {
+        say!("Kunci tidak bisa disimpan dengan aman: {}", "The key cannot be stored safely: {}", reason)
+    })?;
+    let _ = app.emit("changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn disconnect_ai(app: AppHandle) -> Result<(), String> {
+    secret::forget(&connection_file(&app)?)?;
+    let _ = app.emit("changed", ());
+    Ok(())
+}
+
+/// Waits elsewhere, so that the window and the macros carry on.
+async fn in_background<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    spawn_blocking(work).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn ai_models(app: AppHandle, draft: Connection) -> Result<Vec<String>, String> {
+    in_background(move || draft.complete(saved_connection(&app))?.models()).await
+}
+
+#[tauri::command]
+async fn ask_ai(app: AppHandle, question: String) -> Result<String, String> {
+    in_background(move || {
+        let not_connected = || say!("Belum ada AI yang tersambung", "No AI is connected yet");
+        saved_connection(&app).ok_or_else(not_connected)?.ask(&question)
+    })
+    .await
 }

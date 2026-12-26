@@ -10,7 +10,7 @@ use std::{
 const NO_PAUSE: [Duration; 2] = [Duration::ZERO; 2];
 
 /// Answers one request after another and gives back what it was sent.
-fn serve(answers: &'static [&'static str]) -> (String, JoinHandle<Vec<String>>) {
+pub fn serve(answers: &'static [&'static str]) -> (String, JoinHandle<Vec<String>>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/a", server.local_addr().unwrap());
     let requests = thread::spawn(move || {

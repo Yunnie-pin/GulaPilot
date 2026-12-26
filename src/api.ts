@@ -50,6 +50,13 @@ export type Settings = {
 
 export type SettingsView = Settings & { starts_with_windows: boolean; emergency_problem: string | null }
 
+/** `custom` is any server that understands the format of OpenAI. */
+export type AiService = "claude" | "openai" | "gemini" | "deepseek" | "openrouter" | "custom"
+type AiAddress = { provider: AiService; address: string; model: string }
+export type AiView = AiAddress & { has_key: boolean }
+/** An empty key means the saved one. */
+export type AiDraft = AiAddress & { key: string }
+
 type Queries = {
   macros: MacroView[]
   examples: Macro[]
@@ -58,6 +65,7 @@ type Queries = {
   variables: Params
   load_settings: SettingsView
   programs: string[]
+  ai_connection: AiView | null
 }
 
 export const load = <Name extends keyof Queries>(name: Name) => invoke<Queries[Name]>(name)
@@ -76,6 +84,10 @@ export const readExport = (path: string) => invoke<Macro[]>("read_export", { pat
 export const writeExport = (path: string, ids?: string[]) => invoke<void>("write_export", { path, ids })
 export type Chat = "openai" | "claude" | "gemini"
 export const openChat = (chat: Chat) => invoke<void>("open_chat", { chat })
+export const connectAi = (draft: AiDraft) => invoke<void>("connect_ai", { draft })
+export const disconnectAi = () => invoke<void>("disconnect_ai")
+export const listAiModels = (draft: AiDraft) => invoke<string[]>("ai_models", { draft })
+export const askAi = (question: string) => invoke<string>("ask_ai", { question })
 export const startWithWindows = (on: boolean) => invoke<void>("start_with_windows", { on })
 export const recordHotkey = (recording: boolean) => invoke<void>("record_hotkey", { recording })
 export const isHotkeyFree = (keys: string) => invoke<boolean>("is_hotkey_free", { keys })

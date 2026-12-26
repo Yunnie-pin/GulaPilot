@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { Action } from "../api"
-import { askFor, needsCheck, readAnswer } from "./assistant"
+import { askFor, needsCheck, readAnswer, writeMacro } from "./assistant"
 import { CATALOG, fieldsOf, isComplete, STEPS } from "./steps"
 
 const macro = {
@@ -105,5 +105,47 @@ describe("what to check", () => {
       step("vibrate"),
     ]
     for (const one of wrong) expect(needsCheck(one), one.type).toBe(true)
+  })
+})
+
+describe("a connected AI", () => {
+  const good = JSON.stringify(macro)
+  const loud = { ...macro, actions: [{ type: "if", condition: step("battery_level", { op: "low", percent: "5" }), then: [step("set_volume", { percent: "200" }), step("vibrate")] }] }
+  const answers = (...given: (string | Error)[]) => {
+    const ask = vi.fn<(question: string) => Promise<string>>()
+    for (const one of given) one instanceof Error ? ask.mockRejectedValueOnce(one) : ask.mockResolvedValueOnce(one)
+    return ask
+  }
+
+  it("is asked once when its answer can be used", async () => {
+    const ask = answers(good)
+    expect(await writeMacro("Tidy up", ask)).toMatchObject(macro)
+    expect(ask.mock.calls).toEqual([["Tidy up"]])
+  })
+
+  it("may leave guesses and gaps for the user", async () => {
+    const ask = answers(JSON.stringify({ ...macro, actions: [step("open", { target: "" }), step("run_command", { command: "dir" })] }))
+    await writeMacro("Tidy up", ask)
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("hears once what is wrong with its answer", async () => {
+    const ask = answers(JSON.stringify(loud), good)
+    expect(await writeMacro("Tidy up", ask)).toMatchObject(macro)
+    const again = ask.mock.calls[1]![0]
+    for (const part of ["Tidy up", '"vibrate"', '"200"', '"low"', JSON.stringify(loud)]) expect(again).toContain(part)
+  })
+
+  it("is never asked a third time", async () => {
+    const ask = answers("No.", "Still no.")
+    expect(await writeMacro("Tidy up", ask)).toBeUndefined()
+    expect(ask).toHaveBeenCalledTimes(2)
+  })
+
+  it("still helps when only its correction fails", async () => {
+    for (const second of ["No.", new Error("offline")]) {
+      expect(await writeMacro("Tidy up", answers(JSON.stringify(loud), second))).toMatchObject({ name: "Tidy" })
+    }
+    await expect(writeMacro("Tidy up", answers("No.", new Error("offline")))).rejects.toThrow("offline")
   })
 })

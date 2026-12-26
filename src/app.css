@@ -225,6 +225,10 @@ main {
   padding: 26px 30px 30px;
 }
 
+.page[hidden] {
+  display: none;
+}
+
 .top,
 .tools {
   display: flex;
@@ -1234,6 +1238,29 @@ dialog footer {
   gap: 12px;
   padding-top: 20px;
   border-top: 2px solid var(--line);
+}
+
+.assistant summary {
+  width: fit-content;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.ai {
+  margin-top: 16px;
+}
+
+.ai fieldset {
+  display: contents;
+}
+
+.ai .model {
+  display: flex;
+  gap: 10px;
+}
+
+.ai .model .button {
+  flex: none;
 }
 
 .assistant [role="status"]:empty {

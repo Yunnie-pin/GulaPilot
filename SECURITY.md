@@ -10,10 +10,11 @@ Only the latest release gets fixes.
 - Macros written by an AI go through the same check, and are saved turned off. The text for the AI holds only what you wrote and the guide for writing macros, never your variables or other macros.
 - File names and variables cannot add another command to the Run a command action.
 - The history and error messages of HTTP requests leave out the address, headers and body.
-- GulaPilot runs without admin rights and sends no data except through the macros you make.
+- The API key of your own AI is encrypted by Windows for your account, and never goes back to the window, into an export or into an error message. It is only sent to the address it was saved for, over HTTPS or to a server on your computer or home network, and never follows a redirect.
+- GulaPilot runs without admin rights. It sends no data except through the macros you make, and to your own AI when you ask it to write one.
 
 ## What it does not protect
 
 - **Macros you turn on yourself.** A macro can do anything your Windows account can do.
 - **Passwords inside macros.** Addresses, headers and variables are stored as plain text in `%APPDATA%`. Addresses and headers in a macro are also part of its export.
-- **Other programs in the same account.** They can read and change the macro files.
+- **Other programs in the same account.** They can read and change the macro files, and can ask Windows to decrypt the API key.

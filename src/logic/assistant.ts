@@ -1,6 +1,6 @@
 import type { Action, Language, Macro, Params, Step } from "../api"
 import prompt from "./assistant-prompt.txt?raw"
-import { type Field, fieldsOf, isComplete, STEPS, valueOf } from "./steps"
+import { type Field, fieldsOf, isComplete, isFilled, STEPS, valueOf } from "./steps"
 
 const LANGUAGES: Record<Language, string> = { en: "English", id: "Indonesian" }
 
@@ -73,14 +73,9 @@ const KEYS =
 /** A place or a value that GulaPilot fills in itself. */
 const isKnown = (value: string) => /^\{[\w.]+\}$/.test(value)
 
-function isGuess(field: Field, value: string) {
+/** Whether the engine would refuse this value. */
+function isWrong(field: Field, value: string) {
   switch (field.kind) {
-    case "program":
-    case "folder":
-    case "file":
-    case "target":
-    case "url":
-      return !isKnown(value)
     case "choice":
       return !field.options.some((option) => option === value)
     case "time":
@@ -91,13 +86,40 @@ function isGuess(field: Field, value: string) {
     case "keys":
       return !KEYS.test(value)
     default:
-      return field.param === "command"
+      return value !== "" && !isFilled(field, value)
   }
 }
+
+const GUESSED: Field["kind"][] = ["program", "folder", "file", "target", "url"]
+
+const isGuess = (field: Field, value: string) =>
+  isWrong(field, value) || field.param === "command" || (GUESSED.includes(field.kind) && !isKnown(value))
 
 /** Whether the AI had to guess something in this step, or wrote what the engine would refuse. */
 export function needsCheck(step: Action): boolean {
   if (step.type === "if") return !step.condition || needsCheck(step.condition)
   const params: Params = step.params ?? {}
   return !Object.hasOwn(STEPS, step.type) || !isComplete(step) || fieldsOf(step)!.some((field) => isGuess(field, valueOf(field, params).trim()))
+}
+
+/** What the engine would refuse in this step and those inside it, in English for the AI. */
+function mistakesIn(step: Action): string[] {
+  const { type, params, condition, then = [], otherwise = [] } = step
+  const inside = [...(condition ? [condition] : []), ...then, ...otherwise].flatMap(mistakesIn)
+  if (!Object.hasOwn(STEPS, type)) return [`the type "${type}" does not exist`, ...inside]
+  const wrong = (fieldsOf(step) ?? []).filter((field) => isWrong(field, valueOf(field, params).trim()))
+  return [...wrong.map((field) => `"${field.param}" of ${type} cannot be "${valueOf(field, params)}"`), ...inside]
+}
+
+/** Lets a connected AI write the macro. Each question costs the user money, so it gets only one chance to correct itself. */
+export async function writeMacro(question: string, ask: (question: string) => Promise<string>): Promise<Macro | undefined> {
+  const answer = await ask(question)
+  const macro = readAnswer(answer)
+  const mistakes = macro
+    ? [...macro.triggers, ...(macro.constraints ?? []), ...macro.actions].flatMap(mistakesIn)
+    : ["it holds no JSON object of a macro with triggers and actions"]
+  if (mistakes.length === 0) return macro
+  const correcting = ask(`${question}\n\nAn earlier answer was rejected because ${mistakes.join("; ")}. Correct it:\n${answer}`)
+  const corrected = correcting.then(readAnswer)
+  return (await (macro ? corrected.catch(() => undefined) : corrected)) ?? macro
 }

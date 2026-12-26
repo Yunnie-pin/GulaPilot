@@ -49,7 +49,15 @@ Any of these can be combined:
 
 Risky steps are shown in red and must be read first. The macro then opens in the editor, with the guesses of the AI marked **Check this**, and stays off until you turn it on.
 
-No API key is needed. GulaPilot itself sends nothing: only your request and the guide for writing macros are copied, never your variables or other macros.
+No API key is needed this way. GulaPilot itself sends nothing: only your request and the guide for writing macros are copied, never your variables or other macros.
+
+### Connect your own AI
+
+To skip the copying, choose **Your own AI** in Settings and enter an API key for Claude, ChatGPT, Gemini, DeepSeek or OpenRouter. A server that uses the OpenAI format works too, such as Ollama at `http://localhost:11434/v1`. **Write macro** then asks it directly.
+
+- Your request and the guide for writing macros go to that service, never your variables or other macros.
+- When the answer cannot be used, GulaPilot asks for one correction. The service may charge for each request, also for one you cancel.
+- Windows encrypts the key for your account. It is not part of an export.
 
 ## A look inside
 

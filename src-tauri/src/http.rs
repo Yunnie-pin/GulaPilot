@@ -46,6 +46,19 @@ pub fn send(params: &Params, pauses: &[Duration], stop: &Stop) -> Result<String,
     }
 }
 
+pub fn agent(connect_time: Duration, whole_time: Duration, redirects: u32) -> Agent {
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    Agent::config_builder()
+        .tls_config(tls)
+        .http_status_as_error(false)
+        .timeout_connect(Some(connect_time))
+        .timeout_global(Some(whole_time))
+        .max_redirects(redirects)
+        .max_redirects_will_error(false)
+        .build()
+        .into()
+}
+
 struct Prepared<'a> {
     agent: Agent,
     method: &'a str,
@@ -70,17 +83,8 @@ impl<'a> Prepared<'a> {
             let (name, value) = line.split_once(':').ok_or_else(invalid)?;
             Ok((name.trim(), value.trim()))
         });
-        let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-        let agent = Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .timeout_connect(Some(CONNECT_TIME))
-            .timeout_global(Some(WHOLE_TIME))
-            // A redirected POST would be sent again without its contents.
-            .max_redirects(if method == "POST" { 0 } else { 5 })
-            .max_redirects_will_error(false)
-            .build()
-            .into();
+        // A redirected POST would be sent again without its contents.
+        let agent = agent(CONNECT_TIME, WHOLE_TIME, if method == "POST" { 0 } else { 5 });
         Ok(Self { agent, method, url, headers: headers.collect::<Result<_, String>>()?, body: text("body") })
     }
 
@@ -133,4 +137,4 @@ fn explain(error: &Error) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

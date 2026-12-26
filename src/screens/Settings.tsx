@@ -1,6 +1,16 @@
-import { Download, FileInput } from "lucide-react"
+import { Download, FileInput, Plug, Unplug } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { type Language, type Settings, type SettingsView, saveSettings, startWithWindows, type Theme } from "../api"
+import {
+  disconnectAi,
+  type Language,
+  type Settings,
+  type SettingsView,
+  saveSettings,
+  startWithWindows,
+  type Theme,
+  useLive,
+} from "../api"
+import { AiDialog, aiName } from "../parts/ai"
 import { useApp } from "../parts/app"
 import { useTransfer } from "../parts/transfer"
 import { Button, Keys, Segments, Switch } from "../parts/ui"
@@ -33,6 +43,8 @@ export function SettingsScreen({ settings, hasMacros }: { settings: SettingsView
   const change = (changed: Partial<Settings>) => void attempt(saveSettings({ ...own, ...changed }))
   const { importMacros, exportMacros } = useTransfer()
   const [exported, setExported] = useState<string>()
+  const connection = useLive("ai_connection")
+  const [isConnecting, setIsConnecting] = useState(false)
   const t = text.settings
 
   return (
@@ -50,6 +62,18 @@ export function SettingsScreen({ settings, hasMacros }: { settings: SettingsView
         </Setting>
         <Setting name={t.emergency} hint={t.emergencyHint} problem={emergency_problem}>
           <Keys names={["Ctrl", "Alt", "Esc"]} />
+        </Setting>
+        <Setting name={text.ai.title} hint={connection ? `${aiName(connection)} · ${connection.model}` : text.ai.hint}>
+          <div className="tools">
+            {connection && (
+              <Button icon={Unplug} onClick={() => void attempt(disconnectAi())}>
+                {text.ai.disconnect}
+              </Button>
+            )}
+            <Button icon={Plug} disabled={connection === undefined} onClick={() => setIsConnecting(true)}>
+              {connection ? text.ai.change : text.ai.connect}
+            </Button>
+          </div>
         </Setting>
         <Setting name={text.import.files} hint={text.export.hint}>
           <div className="tools">
@@ -78,6 +102,9 @@ export function SettingsScreen({ settings, hasMacros }: { settings: SettingsView
           />
         </Setting>
       </ul>
+      {isConnecting && connection !== undefined && (
+        <AiDialog connection={connection} onClose={() => setIsConnecting(false)} />
+      )}
     </div>
   )
 }

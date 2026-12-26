@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { stop, useLive } from "./api"
 import { AppContext, type Route, type Screen } from "./parts/app"
 import { Button, IconButton } from "./parts/ui"
+import { useWriter } from "./parts/writer"
 import { AssistantScreen } from "./screens/Assistant"
 import { Editor } from "./screens/Editor"
 import { HistoryScreen } from "./screens/History"
@@ -23,6 +24,7 @@ export function App() {
   const settings = useLive("load_settings")
   const macros = useLive("macros")
   const latest = useLive("latest")
+  const writer = useWriter()
   const [route, setRoute] = useState<Route>({ screen: "macros" })
   /** Where the user wants to go while the editor still has changes to save. */
   const [next, setNext] = useState<Route>()
@@ -95,7 +97,7 @@ export function App() {
           {route.screen === "variables" && <VariablesScreen macros={macros} />}
           {route.screen === "settings" && <SettingsScreen settings={settings} hasMacros={macros.length > 0} />}
           {route.screen === "import" && <ImportScreen file={route.file} macros={route.macros} />}
-          {route.screen === "assistant" && <AssistantScreen />}
+          {route.screen === "assistant" && <AssistantScreen writer={writer} />}
           {route.screen === "editor" && (
             <Editor
               key={route.macro.id}
