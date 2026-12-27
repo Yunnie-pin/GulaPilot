@@ -58,7 +58,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-      - run: cargo audit --file src-tauri/Cargo.lock
+      # zbus is only used on Linux. Remove this when tauri-plugin-single-instance moves to zbus 6.9.
+      - run: cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
 
   installer:
     runs-on: windows-latest
